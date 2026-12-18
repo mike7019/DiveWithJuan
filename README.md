@@ -59,6 +59,7 @@ npm run dev
 | `PB_URL` | Dirección de PocketBase que usa el servidor |
 | `PB_PUBLIC_URL` | (Opcional) dirección pública para imágenes y archivos, si difiere de `PB_URL` |
 | `SITE_URL` | Dominio público (canonical, sitemap, hreflang) |
+| `NOINDEX` | `true` solo en sitios de prueba (staging): bloquea la indexación en buscadores |
 | `PB_SUPERUSER_EMAIL`, `PB_SUPERUSER_PASSWORD` | Solo para los scripts; el sitio no las necesita |
 
 ## Estructura

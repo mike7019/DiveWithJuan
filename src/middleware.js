@@ -11,7 +11,16 @@ const PUBLIC_ADMIN_PATHS = new Set(['/admin/login', '/admin/login/']);
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
   if (pathname !== '/admin' && !pathname.startsWith('/admin/')) {
-    return next();
+    const response = await next();
+    // En entornos de prueba (NOINDEX=true) ninguna página debe aparecer en buscadores.
+    if (process.env.NOINDEX === 'true') {
+      try {
+        response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+      } catch {
+        // respuesta inmutable (p. ej. archivos estáticos): no pasa nada
+      }
+    }
+    return response;
   }
 
   const pb = createPb();

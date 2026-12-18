@@ -61,7 +61,7 @@ const jsonLd = {
     <link rel="icon" href={config.favicon} />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
-    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
+    <meta name="robots" content={noindex || process.env.NOINDEX === 'true' ? 'noindex, nofollow' : 'index, follow'} />
     <meta name="geo.region" content="MX-ROO" />
     <meta name="geo.placename" content="Cozumel" />
     <link rel="canonical" href={canonical} />
