@@ -1,0 +1,128 @@
+---
+// Formulario para crear o editar un registro de cualquier colección del esquema.
+//   /admin/<coleccion>/nuevo      -> crear
+//   /admin/<coleccion>/<id>       -> editar
+//   /admin/configuracion/editar   -> editar la configuración general (registro único)
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import FieldInput from '../../../admin/FieldInput.astro';
+import { getCollection, expandField } from '../../../cms/schema.js';
+import { parseForm, pbErrors } from '../../../admin/forms.js';
+import { invalidateContent } from '../../../lib/content.js';
+
+const { collection: colName = '', id = '' } = Astro.params;
+const col = getCollection(colName);
+if (!col || col.custom) return Astro.redirect('/admin');
+
+const pb = Astro.locals.pb;
+const records = pb.collection(col.name);
+const isNew = id === 'nuevo';
+if (isNew && col.singleton) return Astro.redirect(`/admin/${col.name}/editar`);
+
+let record: any = null;
+try {
+  if (col.singleton) {
+    record = (await records.getList(1, 1)).items[0] ?? null;
+  } else if (!isNew) {
+    record = await records.getOne(id);
+  }
+} catch (err: any) {
+  if (err?.status === 404) return Astro.redirect(`/admin/${col.name}?ok=${encodeURIComponent('Ese registro ya no existe.')}`);
+  throw err;
+}
+if (col.singleton && !record) {
+  return new Response('No existe el registro de configuración. Corre "npm run pb:seed".', { status: 500 });
+}
+
+let errors: Record<string, string> = {};
+let formError = '';
+const listUrl = col.singleton ? '/admin' : `/admin/${col.name}`;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const parsed = parseForm(col, form);
+  errors = parsed.errors;
+  if (Object.keys(errors).length === 0) {
+    try {
+      if (record) {
+        record = await records.update(record.id, parsed.data);
+      } else {
+        record = await records.create(parsed.data);
+      }
+      invalidateContent();
+      const next = form.get('_next') === 'stay' ? `/admin/${col.name}/${col.singleton ? 'editar' : record.id}` : listUrl;
+      return Astro.redirect(`${next}?ok=${encodeURIComponent('Cambios guardados ✔')}`);
+    } catch (err: any) {
+      errors = pbErrors(err);
+      formError = err?.response?.message || 'No se pudo guardar. Revisa los campos marcados.';
+    }
+  } else {
+    formError = 'Revisa los campos marcados.';
+  }
+  // Mantiene en pantalla lo que se escribió (excepto archivos).
+  record = { ...(record ?? {}), ...Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => !(v instanceof File) && v !== null)) };
+}
+
+// Opciones para los campos de relación
+const relationOptions: Record<string, { value: string; label: string }[]> = {};
+for (const f of col.fields.filter((f: any) => f.type === 'relation')) {
+  const items = await pb.collection(f.collection).getFullList({ sort: 'orden,created' });
+  relationOptions[f.name] = items.map((it: any) => ({ value: it.id, label: it[f.display] ?? it.id }));
+}
+
+const title = col.singleton ? col.label : isNew ? `Nuevo: ${col.label}` : `Editar: ${record?.titulo_es ?? record?.nombre_es ?? record?.nombre ?? record?.pregunta_es ?? col.label}`;
+const publicLink = col.name === 'productos' && record?.slug ? `/course/${record.slug}` : null;
+---
+
+<AdminLayout title={title} active={col.name}>
+  <div class="adm-head">
+    <div>
+      {!col.singleton && <a href={listUrl}>← {col.label}</a>}
+      <h1>{title}</h1>
+      {publicLink && <p class="sub"><a href={publicLink} target="_blank" rel="noopener">Ver en el sitio ↗</a></p>}
+    </div>
+  </div>
+
+  {formError && <p class="adm-error" role="alert">{formError}</p>}
+
+  <form method="post" enctype="multipart/form-data" class="adm-form">
+    <div class="adm-fieldset">
+      {col.fields.map((field: any) => {
+        const parts = expandField(field);
+        const paired = parts.length > 1;
+        return parts.map((p: any) => (
+          <FieldInput field={p} record={record} error={errors[p.name]} options={relationOptions[p.name]} full={!paired} />
+        ));
+      })}
+    </div>
+
+    <div class="adm-actions">
+      <button class="adm-btn" type="submit">Guardar</button>
+      <button class="adm-btn ghost" type="submit" name="_next" value="stay">Guardar y seguir editando</button>
+      <a class="adm-btn ghost" href={listUrl}>Cancelar</a>
+    </div>
+  </form>
+</AdminLayout>
+
+<script>
+  // Agregar / quitar paquetes sin recargar la página.
+  document.querySelectorAll<HTMLElement>('[data-packages]').forEach((box) => {
+    const name = box.dataset.packages!;
+    const rows = box.querySelector('[data-rows]')!;
+    const tpl = box.querySelector<HTMLTemplateElement>('[data-template]')!;
+    const addBtn = box.querySelector<HTMLButtonElement>('[data-add]')!;
+    let next = Number(addBtn.dataset.next ?? 0);
+
+    addBtn.addEventListener('click', () => {
+      const row = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      row.querySelectorAll<HTMLInputElement>('[data-name]').forEach((el) => {
+        el.name = `${name}.${next}.${el.dataset.name}`;
+      });
+      next++;
+      rows.appendChild(row);
+    });
+    box.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('[data-remove]');
+      if (btn) btn.closest('[data-row]')?.remove();
+    });
+  });
+</script>

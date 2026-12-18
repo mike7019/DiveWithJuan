@@ -1,0 +1,57 @@
+---
+import '../admin/admin.css';
+import { collections } from '../cms/schema.js';
+
+interface Props {
+  title: string;
+  active?: string;
+}
+const { title, active } = Astro.props;
+const user = Astro.locals.user;
+const flash = Astro.url.searchParams.get('ok');
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} · Panel</title>
+  </head>
+  <body class="adm">
+    {user ? (
+      <div class="adm-shell">
+        <aside class="adm-side">
+          <a class="adm-brand" href="/admin">Panel del sitio</a>
+          <nav>
+            <a href="/admin" class={active === 'inicio' ? 'on' : ''}>🏠 Inicio</a>
+            {collections.map((c) => (
+              <a
+                href={c.custom ? `/admin/${c.name}` : c.singleton ? `/admin/${c.name}/editar` : `/admin/${c.name}`}
+                class={active === c.name ? 'on' : ''}
+              >
+                {c.icon} {c.label}
+              </a>
+            ))}
+          </nav>
+          <div class="adm-side-foot">
+            <a href="/" target="_blank" rel="noopener">Ver sitio ↗</a>
+            <span class="adm-user">{user.email}</span>
+            <form method="post" action="/admin/logout">
+              <button type="submit" class="adm-link">Cerrar sesión</button>
+            </form>
+          </div>
+        </aside>
+        <main class="adm-main">
+          {flash && <p class="adm-flash" role="status">{flash}</p>}
+          <slot />
+        </main>
+      </div>
+    ) : (
+      <main class="adm-center">
+        <slot />
+      </main>
+    )}
+  </body>
+</html>

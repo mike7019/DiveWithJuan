@@ -1,18 +1,12 @@
 import React from 'react';
 import { FaWhatsapp } from 'react-icons/fa';
-import { useLanguage } from '../context/useLanguage';
-import { translations } from '../translations/translations';
 import './WhatsAppButton.css';
 
-const WhatsAppButton = () => {
-  const { language } = useLanguage();
-  const phoneNumber = '5219842772929'; // Formato internacional sin espacios ni símbolos
-  const message = translations[language].whatsapp.general;
-  const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
-
+const WhatsAppButton = ({ url }) => {
+  if (!url) return null;
   return (
     <a
-      href={whatsappUrl}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
       className="whatsapp-button"

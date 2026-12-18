@@ -25,3 +25,19 @@ public/videos/*.mp4
 *.njsproj
 *.sln
 *.sw?
+
+# Astro
+.astro
+
+# Secretos y datos locales
+.env
+pb_data/
+backups/
+bin/
+
+# Video original (muy pesado para git)
+seed/media/sitio/videos/*.mp4
+
+# Configuración local de Claude Code
+.claude/
+pb_migrations/

@@ -1,0 +1,26 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import FAQPage from '../components/pages/FAQPage.jsx';
+import { getContent } from '../lib/content.js';
+
+interface Props { lang: 'en' | 'es' }
+const { lang } = Astro.props;
+const content = await getContent(lang);
+const { config, t } = content;
+---
+
+<SiteLayout
+  content={content}
+  path="/faqs"
+  title={`${t('faqPage.title')} | ${config.siteName}`}
+  description={t('faqPage.subtitle')}
+  image={config.faqImage}
+>
+  <FAQPage
+    client:load
+    title={t('faqPage.title')}
+    subtitle={t('faqPage.subtitle')}
+    imageUrl={config.faqImage}
+    faqs={content.faqs}
+  />
+</SiteLayout>

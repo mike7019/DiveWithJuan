@@ -1,0 +1,129 @@
+---
+// Listado de registros de una colección, con borrado y (en la galería) subida múltiple.
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getCollection, expandField } from '../../../cms/schema.js';
+import { invalidateContent } from '../../../lib/content.js';
+import { fileUrl } from '../../../lib/pb.js';
+
+const { collection: colName = '' } = Astro.params;
+const col = getCollection(colName);
+if (!col || col.custom) return Astro.redirect('/admin');
+if (col.singleton) return Astro.redirect(`/admin/${col.name}/editar`);
+
+const pb = Astro.locals.pb;
+let error = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = form.get('_action');
+  try {
+    if (action === 'delete') {
+      await pb.collection(col.name).delete(String(form.get('id')));
+      invalidateContent();
+      return Astro.redirect(`/admin/${col.name}?ok=${encodeURIComponent('Eliminado ✔')}`);
+    }
+    if (action === 'upload' && col.name === 'galeria') {
+      const files = form.getAll('imagenes').filter((f): f is File => typeof f === 'object' && f.size > 0);
+      const last = await pb.collection('galeria').getList(1, 1, { sort: '-orden' });
+      let orden = (last.items[0]?.orden ?? 0) + 1;
+      for (const file of files) {
+        await pb.collection('galeria').create({ imagen: file, orden: orden++, visible: true });
+      }
+      invalidateContent();
+      return Astro.redirect(`/admin/galeria?ok=${encodeURIComponent(`${files.length} imágenes subidas ✔`)}`);
+    }
+  } catch (err: any) {
+    error = err?.response?.message || 'No se pudo completar la acción.';
+    if (err?.status === 400 && action === 'delete') {
+      error = 'No se puede eliminar: hay otros registros que dependen de este (por ejemplo, productos dentro de esta categoría).';
+    }
+  }
+}
+
+const items = await pb.collection(col.name).getFullList({ sort: col.sort ? `${col.sort},created` : '-created' });
+
+const allFields = col.fields.flatMap(expandField);
+const columns = (col.listColumns ?? []).map((name: string) => allFields.find((f: any) => f.name === name)).filter(Boolean);
+
+// Nombres de las categorías para mostrar en la columna de relación
+const relationLabels: Record<string, Record<string, string>> = {};
+for (const f of col.fields.filter((f: any) => f.type === 'relation')) {
+  const rel = await pb.collection(f.collection).getFullList();
+  relationLabels[f.name] = Object.fromEntries(rel.map((r: any) => [r.id, r[f.display] ?? r.id]));
+}
+
+function cell(field: any, item: any) {
+  const v = item[field.name];
+  if (field.type === 'bool') return { pill: v ? 'Sí' : 'No', yes: !!v };
+  if (field.type === 'file') return { img: fileUrl(item, field.name, '100x100') };
+  if (field.type === 'relation') return { text: relationLabels[field.name]?.[v] ?? '—' };
+  return { text: v === null || v === undefined || v === '' ? '—' : String(v) };
+}
+const labelOf = (item: any) => item.titulo_es || item.nombre_es || item.nombre || item.pregunta_es || item.alt_es || 'este registro';
+---
+
+<AdminLayout title={col.label} active={col.name}>
+  <div class="adm-head">
+    <div>
+      <h1>{col.icon} {col.label}</h1>
+      <p class="sub">{items.length} {items.length === 1 ? 'registro' : 'registros'}. El orden menor aparece primero en el sitio.</p>
+    </div>
+    <a class="adm-btn" href={`/admin/${col.name}/nuevo`}>+ Nuevo</a>
+  </div>
+
+  {error && <p class="adm-error" role="alert">{error}</p>}
+
+  {col.name === 'galeria' && (
+    <form method="post" enctype="multipart/form-data" class="adm-card" style="margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <input type="hidden" name="_action" value="upload" />
+      <strong>Subir varias fotos a la vez:</strong>
+      <input type="file" name="imagenes" accept="image/*" multiple required />
+      <button class="adm-btn" type="submit">Subir</button>
+    </form>
+  )}
+
+  {items.length === 0 ? (
+    <div class="adm-card">Todavía no hay registros. <a href={`/admin/${col.name}/nuevo`}>Crea el primero</a>.</div>
+  ) : (
+    <table class="adm-table">
+      <thead>
+        <tr>
+          {columns.map((c: any) => <th>{c.label}</th>)}
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item: any) => (
+          <tr>
+            {columns.map((c: any) => {
+              const v = cell(c, item);
+              return (
+                <td>
+                  {'img' in v ? (v.img ? <img class="adm-thumb" src={v.img} alt="" loading="lazy" /> : '—')
+                    : 'pill' in v ? <span class:list={['adm-pill', { yes: v.yes }]}>{v.pill}</span>
+                    : <a href={`/admin/${col.name}/${item.id}`}>{v.text}</a>}
+                </td>
+              );
+            })}
+            <td class="actions">
+              <a class="adm-btn ghost small" href={`/admin/${col.name}/${item.id}`}>Editar</a>
+              <form method="post" data-confirm={`¿Eliminar "${labelOf(item)}"? Esta acción no se puede deshacer.`}>
+                <input type="hidden" name="_action" value="delete" />
+                <input type="hidden" name="id" value={item.id} />
+                <button class="adm-btn danger small" type="submit">Eliminar</button>
+              </form>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</AdminLayout>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (e) => {
+      if (!confirm(form.dataset.confirm)) e.preventDefault();
+    });
+  });
+</script>

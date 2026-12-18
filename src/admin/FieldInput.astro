@@ -1,0 +1,106 @@
+---
+// Un campo del formulario del panel, generado a partir del esquema.
+import { inputValue, PACKAGE_FIELDS } from './forms.js';
+import { fileUrl } from '../lib/pb.js';
+
+interface Props {
+  field: any;
+  record: any;
+  error?: string;
+  options?: { value: string; label: string }[];
+  full?: boolean;
+}
+const { field, record, error, options = [], full = false } = Astro.props;
+const id = `f_${field.name}`;
+const value = inputValue(field, record);
+const short = ['number', 'date', 'select', 'relation', 'email', 'url'].includes(field.type) || (field.type === 'text' && !field.lang);
+const currentFile = field.type === 'file' && record?.id ? record[field.name] : null;
+const currentUrl = currentFile ? fileUrl(record, field.name) : null;
+const isImage = (field.accept ?? '').startsWith('image');
+const isVideo = (field.accept ?? '').startsWith('video');
+const packages = field.type === 'packages' ? (Array.isArray(record?.paquetes) ? record.paquetes : []) : [];
+---
+
+{field.type === 'bool' ? (
+  <div class:list={['adm-field', { full }]}>
+    <label class="adm-check">
+      <input type="checkbox" name={field.name} checked={!!value} />
+      {field.label}
+    </label>
+    {field.help && <span class="help">{field.help}</span>}
+  </div>
+) : field.type === 'packages' ? (
+  <div class="adm-field full" data-packages={field.name}>
+    <label>{field.label}</label>
+    <span class="help">Deja todo vacío si este producto no tiene paquetes.</span>
+    <div data-rows>
+      {packages.map((pkg: any, i: number) => (
+        <div class="adm-pkg" data-row>
+          <div class="adm-pkg-head">Paquete <button type="button" class="adm-btn danger small" data-remove>Quitar</button></div>
+          {PACKAGE_FIELDS.map((pf) => (
+            <div class:list={['adm-field', { full: pf.long }]}>
+              <label>{pf.label}</label>
+              {pf.long
+                ? <textarea name={`${field.name}.${i}.${pf.name}`} rows="3">{pkg[pf.name] ?? ''}</textarea>
+                : <input type="text" name={`${field.name}.${i}.${pf.name}`} value={pkg[pf.name] ?? ''} />}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+    <template data-template>
+      <div class="adm-pkg" data-row>
+        <div class="adm-pkg-head">Paquete nuevo <button type="button" class="adm-btn danger small" data-remove>Quitar</button></div>
+        {PACKAGE_FIELDS.map((pf) => (
+          <div class:list={['adm-field', { full: pf.long }]}>
+            <label>{pf.label}</label>
+            {pf.long
+              ? <textarea data-name={pf.name} rows="3"></textarea>
+              : <input type="text" data-name={pf.name} />}
+          </div>
+        ))}
+      </div>
+    </template>
+    <div><button type="button" class="adm-btn ghost small" data-add data-next={packages.length}>+ Agregar paquete</button></div>
+  </div>
+) : (
+  <div class:list={['adm-field', { full }]}>
+    <label for={id}>{field.label}{field.required && ' *'}</label>
+    {field.type === 'textarea' && (
+      <textarea id={id} name={field.name} rows={field.name.startsWith('detalle') || field.name.startsWith('respuesta') ? 6 : 4}>{value}</textarea>
+    )}
+    {field.type === 'list' && (
+      <textarea id={id} name={field.name} rows="6" placeholder="Un elemento por línea">{value}</textarea>
+    )}
+    {field.type === 'text' && <input id={id} type="text" name={field.name} value={value} required={field.required} pattern={field.pattern} style={short ? 'max-width:420px' : undefined} />}
+    {field.type === 'email' && <input id={id} type="email" name={field.name} value={value} style="max-width:420px" />}
+    {field.type === 'url' && <input id={id} type="url" name={field.name} value={value} placeholder="https://" style="max-width:420px" />}
+    {field.type === 'number' && <input id={id} type="number" name={field.name} value={value} min={field.min} max={field.max} step="any" style="max-width:160px" />}
+    {field.type === 'date' && <input id={id} type="date" name={field.name} value={value} style="max-width:220px" />}
+    {field.type === 'select' && (
+      <select id={id} name={field.name} required={field.required} style="max-width:320px">
+        {!field.required && <option value="">—</option>}
+        {field.values.map((v: string) => <option value={v} selected={v === value}>{v}</option>)}
+      </select>
+    )}
+    {field.type === 'relation' && (
+      <select id={id} name={field.name} required={field.required} style="max-width:320px">
+        <option value="">— Elegir —</option>
+        {options.map((o) => <option value={o.value} selected={o.value === value}>{o.label}</option>)}
+      </select>
+    )}
+    {field.type === 'file' && (
+      <div class="adm-file">
+        {currentUrl && isImage && <a href={currentUrl} target="_blank" rel="noopener"><img src={`${currentUrl}?thumb=400x0`} alt="" /></a>}
+        {currentUrl && isVideo && <video src={currentUrl} muted controls preload="metadata"></video>}
+        {currentUrl && !isImage && !isVideo && <a href={currentUrl} target="_blank" rel="noopener">📄 {currentFile}</a>}
+        <input id={id} type="file" name={field.name} accept={field.accept} />
+        {currentUrl && !field.required && (
+          <label class="remove"><input type="checkbox" name={`${field.name}__remove`} /> Quitar archivo actual</label>
+        )}
+      </div>
+    )}
+    {field.help && <span class="help">{field.help}</span>}
+    {error && <span class="err">{error}</span>}
+  </div>
+)}

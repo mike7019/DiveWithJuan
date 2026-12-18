@@ -1,19 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MdLanguage } from 'react-icons/md';
-import { useLanguage } from '../context/useLanguage';
 import './LanguageSelector.css';
 
-const LanguageSelector = () => {
-  const { language, changeLanguage } = useLanguage();
+const languages = [
+  { code: 'en', name: 'English', flag: 'en' },
+  { code: 'es', name: 'Español', flag: 'es' }
+];
+
+/** @param {{ lang: string, urls: Record<string,string> }} props */
+const LanguageSelector = ({ lang, urls }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  const languages = [
-    { code: 'en', name: 'English', flag: 'en' },
-    { code: 'es', name: 'Español', flag: 'es' }
-  ];
-
-  const currentLanguage = languages.find(lang => lang.code === language);
+  const currentLanguage = languages.find(l => l.code === lang);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -26,14 +25,16 @@ const LanguageSelector = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLanguageChange = (langCode) => {
-    changeLanguage(langCode);
+  const handleLanguageChange = (code) => {
     setIsOpen(false);
+    if (code !== lang && urls?.[code]) {
+      window.location.href = urls[code] + window.location.hash;
+    }
   };
 
   return (
     <div className="language-selector" ref={dropdownRef}>
-      <button 
+      <button
         className="language-button"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Select Language"
@@ -44,14 +45,14 @@ const LanguageSelector = () => {
 
       {isOpen && (
         <div className="language-dropdown">
-          {languages.map((lang) => (
+          {languages.map((l) => (
             <button
-              key={lang.code}
-              className={`language-option ${language === lang.code ? 'active' : ''}`}
-              onClick={() => handleLanguageChange(lang.code)}
+              key={l.code}
+              className={`language-option ${lang === l.code ? 'active' : ''}`}
+              onClick={() => handleLanguageChange(l.code)}
             >
-              <span className="flag">{lang.flag}</span>
-              <span className="language-name">{lang.name}</span>
+              <span className="flag">{l.flag}</span>
+              <span className="language-name">{l.name}</span>
             </button>
           ))}
         </div>

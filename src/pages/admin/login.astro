@@ -1,0 +1,54 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+
+// Límite simple de intentos por IP para frenar ataques de fuerza bruta.
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_ATTEMPTS = 8;
+const g = globalThis as any;
+const attempts: Map<string, { count: number; first: number }> = (g.__loginAttempts ??= new Map());
+
+if (Astro.locals.user) return Astro.redirect('/admin');
+
+let error = '';
+let email = '';
+
+if (Astro.request.method === 'POST') {
+  const ip = Astro.clientAddress ?? 'unknown';
+  const now = Date.now();
+  const entry = attempts.get(ip);
+  if (entry && now - entry.first > WINDOW_MS) attempts.delete(ip);
+  const current = attempts.get(ip) ?? { count: 0, first: now };
+
+  if (current.count >= MAX_ATTEMPTS) {
+    error = 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
+  } else {
+    const form = await Astro.request.formData();
+    email = String(form.get('email') ?? '').trim();
+    const password = String(form.get('password') ?? '');
+    try {
+      await Astro.locals.pb.collection('editores').authWithPassword(email, password);
+      attempts.delete(ip);
+      return Astro.redirect('/admin');
+    } catch {
+      attempts.set(ip, { count: current.count + 1, first: current.first });
+      error = 'Email o contraseña incorrectos.';
+    }
+  }
+}
+---
+
+<AdminLayout title="Iniciar sesión">
+  <form method="post" class="adm-card adm-login adm-form">
+    <h1>Panel del sitio</h1>
+    {error && <p class="adm-error" role="alert">{error}</p>}
+    <div class="adm-field">
+      <label for="email">Email</label>
+      <input id="email" type="email" name="email" value={email} required autocomplete="username" />
+    </div>
+    <div class="adm-field">
+      <label for="password">Contraseña</label>
+      <input id="password" type="password" name="password" required autocomplete="current-password" />
+    </div>
+    <button class="adm-btn" type="submit">Entrar</button>
+  </form>
+</AdminLayout>

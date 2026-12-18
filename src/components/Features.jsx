@@ -1,50 +1,30 @@
 import React from 'react';
-import { useLanguage } from '../context/useLanguage';
-import { translations } from '../translations/translations';
 import { Icon } from '@iconify/react';
 import './Features.css';
 
-const Features = () => {
-  const { language } = useLanguage();
-  const t = translations[language].features;
+const ICONS = ['map:scuba-diving', 'mdi:heart', 'mdi:fish', 'mdi:eye'];
 
-  const features = [
-    {
-      id: 1,
-      icon: <Icon icon="map:scuba-diving" />,
-      title: t.feature1.title,
-      description: t.feature1.description
-    },
-    {
-      id: 2,
-      icon: <Icon icon="mdi:heart" />,
-      title: t.feature2.title,
-      description: t.feature2.description
-    },
-    {
-      id: 3,
-      icon: <Icon icon="mdi:fish" />,
-      title: t.feature3.title,
-      description: t.feature3.description
-    },
-    {
-      id: 4,
-      icon: <Icon icon="mdi:eye" />,
-      title: t.feature4.title,
-      description: t.feature4.description
-    }
-  ];
+const Features = ({ t, backgroundUrl }) => {
+  const features = ICONS.map((icon, i) => ({
+    id: i + 1,
+    icon,
+    title: t[`features.feature${i + 1}.title`],
+    description: t[`features.feature${i + 1}.description`]
+  }));
 
   return (
-    <section className="features section">
+    <section
+      className="features section"
+      style={backgroundUrl ? { backgroundImage: `url(${backgroundUrl})` } : undefined}
+    >
       <div className="container">
-        <h2 className="features-main-title">{t.mainTitle}</h2>
-        
+        <h2 className="features-main-title">{t['features.mainTitle']}</h2>
+
         <div className="features-grid">
           {features.map((feature) => (
             <div key={feature.id} className="feature-item">
               <div className="feature-icon">
-                {feature.icon}
+                <Icon icon={feature.icon} ssr />
               </div>
               <h3 className="feature-title">{feature.title}</h3>
               <p className="feature-description">{feature.description}</p>

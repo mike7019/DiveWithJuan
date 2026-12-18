@@ -1,6 +1,6 @@
 .why-cozumel {
   padding: 80px 20px;
-  background-image: url('/Cozumel.jpg');
+  /* La imagen de fondo se define desde el CMS (configuración > cozumel_fondo). */
   background-size: cover;
   background-position: center;
   background-attachment: scroll;

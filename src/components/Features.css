@@ -1,5 +1,5 @@
 .features {
-  background-image: url('/images-courses/fondo para discover mesoamerican reef.jpg');
+  /* La imagen de fondo se define desde el CMS (configuración > features_fondo). */
   background-size: cover;
   background-position: right center;
   background-attachment: scroll;

@@ -1,0 +1,40 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import CourseDetailPage from '../components/pages/CourseDetailPage.jsx';
+import { getContent, whatsappLink } from '../lib/content.js';
+import { localePath } from '../lib/i18n.js';
+
+interface Props { lang: 'en' | 'es'; slug: string }
+const { lang, slug } = Astro.props;
+const content = await getContent(lang);
+const { dict, config, t } = content;
+const course = content.products.find((p: any) => p.slug === slug);
+
+if (!course) {
+  Astro.response.status = 404;
+}
+
+const bookingUrl = course
+  ? whatsappLink(config.whatsapp, t('whatsapp.booking').replace('{course}', course.title))
+  : null;
+---
+
+{course ? (
+  <SiteLayout
+    content={content}
+    path={`/course/${slug}`}
+    title={`${course.title} | ${config.siteName}`}
+    description={course.description}
+    image={course.cover}
+    wrapperClass="course-detail-page"
+  >
+    <CourseDetailPage t={dict} course={course} medicalFormUrl={config.medicalFormUrl} bookingUrl={bookingUrl} />
+  </SiteLayout>
+) : (
+  <SiteLayout content={content} path={`/course/${slug}`} title={t('detail.notFound')} wrapperClass="course-detail-error" noindex>
+    <div class="container">
+      <h1>{t('detail.notFound')}</h1>
+      <a href={localePath(lang, '/')}><button type="button">{t('detail.backHome')}</button></a>
+    </div>
+  </SiteLayout>
+)}

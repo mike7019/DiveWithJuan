@@ -395,6 +395,7 @@
 }
 
 .course-info-btn {
+  display: inline-block;
   background: var(--white);
   color: var(--primary-color);
   padding: 16px 35px;

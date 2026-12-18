@@ -1,18 +1,16 @@
 import React from 'react';
-import { useLanguage } from '../context/useLanguage';
-import { translations } from '../translations/translations';
 import './WhyCozumel.css';
 
-const WhyCozumel = () => {
-  const { language } = useLanguage();
-  const t = translations[language].whyCozumel;
-
+const WhyCozumel = ({ t, backgroundUrl }) => {
   return (
-    <section className="why-cozumel">
+    <section
+      className="why-cozumel"
+      style={backgroundUrl ? { backgroundImage: `url(${backgroundUrl})` } : undefined}
+    >
       <div className="why-cozumel-container">
-        <h2 className="why-cozumel-title">{t.title}</h2>
+        <h2 className="why-cozumel-title">{t['whyCozumel.title']}</h2>
         <p className="why-cozumel-text">
-          {t.description}
+          {t['whyCozumel.description']}
         </p>
       </div>
     </section>

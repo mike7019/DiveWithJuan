@@ -1,82 +1,81 @@
-# DiveWithJuan
+# Social Diving Club
 
-Bilingual (English/Spanish) diving school website for Cozumel, built with React 19 and Vite.
+Sitio bilingüe (inglés / español) de la escuela de buceo Social Diving Club en Cozumel, con un CMS propio en `/admin`.
 
-## Project Overview
+- **Sitio:** [Astro 7](https://astro.build) con renderizado en servidor (adaptador Node) e islas de React para las partes interactivas.
+- **Contenido:** [PocketBase](https://pocketbase.io) (base de datos, archivos y usuarios del panel).
+- **URLs:** inglés sin prefijo (`/`, `/course/open-water`, `/faqs`) y español con `/es` (`/es`, `/es/course/open-water`, `/es/faqs`).
 
-DiveWithJuan is a modern, responsive website designed to showcase diving courses and services. It features a seamless bilingual experience, a custom course flipping card system, and a vibrant design inspired by the ocean.
+## Qué se edita desde `/admin`
 
-**Live Demo:** [https://mike7019.github.io/DiveWithJuan/](https://mike7019.github.io/DiveWithJuan/)
+| Sección | Contenido |
+|---|---|
+| Configuración general | Logo, favicon, WhatsApp, teléfono, email, redes, video e imágenes de portada, fondos, formularios médicos (PDF), SEO, EmailJS |
+| Categorías | Grupos del menú "Servicios" |
+| Cursos y actividades | Todo el producto: textos, precio, duración, imágenes, destacados, requisitos, qué incluye, paquetes |
+| Galería | Fotos (permite subir varias a la vez) |
+| Reseñas de clientes | Nombre, país, estrellas, fecha y texto |
+| Preguntas frecuentes | Pregunta y respuesta |
+| Textos del sitio | Títulos, botones y párrafos de todas las secciones |
 
-## Tech Stack
+Todos los textos se editan en ES y EN. Los cambios se ven en el sitio al guardar.
 
-- **Core:** React 19, Vite
-- **Routing:** React Router 7
-- **Icons:** Iconify, React Icons
-- **Styling:** CSS (Component-scoped), Responsive Design
-- **Deployment:** GitHub Pages
+Los formularios del panel se generan desde **`src/cms/schema.js`**. Para agregar un campo: añádelo ahí, corre `npm run pb:setup` y úsalo en el componente que corresponda.
 
-## Key Features
+## Desarrollo local
 
-- **Bilingual Support:** Full English and Spanish support with instant language toggling.
-- **Course System:** Interactive flip cards for course details (DSD, Open Water, Advanced, etc.).
-- **Responsive Design:** Optimized for mobile and desktop devices.
-- **WhatsApp Integration:** Direct floating button for easy communication.
-
-## Installation & Setup
-
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/lil-a/DiveWithJuan.git
-    cd DiveWithJuan
-    ```
-
-2.  **Install dependencies:**
-    ```bash
-    npm install
-    ```
-
-3.  **Run the development server:**
-    ```bash
-    npm run dev
-    ```
-
-4.  **Build for production:**
-    ```bash
-    npm run build
-    ```
-
-## Architecture & Development
-
-### Directory Structure
-- `src/pages/`: Full page views (e.g., `CourseDetailPage`, `FAQPage`).
-- `src/components/`: Reusable UI components (e.g., `Hero`, `Courses`, `Navbar`).
-- `src/translations/`: Contains `translations.js`, the single source of truth for texts.
-- `src/context/`: `LanguageContext` for managing global language state.
-
-### Translation System
-The project uses a custom translation system.
-- **Source of Truth:** `src/translations/translations.js`
-- **Usage:** Components import `useLanguage` and `translations` to render text dynamically.
-- **Important:** Always maintain structural parity between `en` and `es` objects in `translations.js` to avoid runtime errors.
-
-## Deployment
-
-The project is configured for deployment on GitHub Pages.
+Requisitos: Node 22.12 o superior y el binario de PocketBase en `bin/pocketbase/` (no se sube a git).
 
 ```bash
-npm run deploy
+npm install
+cp .env.example .env          # completa los valores
+./bin/pocketbase/pocketbase superuser upsert <email> <contraseña> --dir ./pb_data
+./bin/pocketbase/pocketbase serve --dir ./pb_data    # en otra terminal
+npm run pb:setup              # crea las colecciones (y el editor si EDITOR_EMAIL/EDITOR_PASSWORD están en .env)
+npm run pb:seed               # carga el contenido original desde seed/
+npm run dev
 ```
 
-This script builds the project and pushes the `dist` folder to the `gh-pages` branch.
+## Scripts
 
-## Contributing
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` / `npm start` | Compila y corre el servidor de producción (`dist/server/entry.mjs`) |
+| `npm run pb:setup` | Crea o actualiza las colecciones de PocketBase desde el esquema. No borra datos. Si `.env` tiene `EDITOR_EMAIL`/`EDITOR_PASSWORD`, crea ese usuario o **restablece su contraseña** (cierra sus sesiones abiertas). |
+| `npm run pb:seed` | Carga el contenido de `seed/` (solo completa lo que falta; no pisa ediciones) |
+| `npm run backup` | Descarga todo el contenido a `backups/<fecha>/` en JSON + archivos |
 
-1.  Fork the repository.
-2.  Create a feature branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the branch (`git push origin feature/AmazingFeature`).
-5.  Open a Pull Request.
+## Backups y portabilidad
+
+- `npm run backup` guarda una copia legible que no depende de PocketBase.
+- El panel nativo de PocketBase (`/_/`) también hace backups `.zip` completos (Settings → Backups), programables y con envío a almacenamiento S3.
+- Los datos viven en SQLite, un formato abierto.
+
+## Variables de entorno
+
+| Variable | Uso |
+|---|---|
+| `PB_URL` | Dirección de PocketBase que usa el servidor |
+| `PB_PUBLIC_URL` | (Opcional) dirección pública para imágenes y archivos, si difiere de `PB_URL` |
+| `SITE_URL` | Dominio público (canonical, sitemap, hreflang) |
+| `PB_SUPERUSER_EMAIL`, `PB_SUPERUSER_PASSWORD` | Solo para los scripts; el sitio no las necesita |
+
+## Estructura
+
+```
+src/
+  cms/schema.js        Esquema del CMS (fuente única de verdad)
+  lib/                 PocketBase, contenido con caché, idiomas
+  middleware.js        Sesión y protección de /admin
+  admin/               Motor de formularios y estilos del panel
+  layouts/             SiteLayout (público) y AdminLayout (panel)
+  views/               Páginas compartidas por ambos idiomas
+  pages/               Rutas (/, /es, /course/[slug], /faqs, /admin/...)
+  components/          Componentes React del sitio
+scripts/               pb-setup, pb-seed, pb-backup
+seed/                  Contenido original (solo para la carga inicial)
+```
 
 ---
-*Developed for DiveWithJuan Cozumel*
+*Desarrollado para Social Diving Club Cozumel*

@@ -1,0 +1,105 @@
+---
+import '../index.css';
+import '../App.css';
+import Navigation from '../components/Navigation.jsx';
+import Footer from '../components/Footer.jsx';
+import WhatsAppButton from '../components/WhatsAppButton.jsx';
+import { alternates, localePath } from '../lib/i18n.js';
+import { whatsappLink } from '../lib/content.js';
+
+interface Props {
+  content: any;
+  /** Ruta sin prefijo de idioma, p. ej. "/" o "/course/open-water" */
+  path: string;
+  title: string;
+  description?: string;
+  image?: string | null;
+  wrapperClass?: string;
+  isHome?: boolean;
+  noindex?: boolean;
+}
+
+const { content, path, title, description = '', image, wrapperClass, isHome = false, noindex = false } = Astro.props;
+const { lang, dict, config, categories, t } = content;
+
+const site = Astro.site?.toString().replace(/\/$/, '') ?? '';
+const langUrls = alternates(path);
+const canonical = `${site}${localePath(lang, path)}`;
+const ogImage = image ?? config.heroImage;
+const whatsappUrl = whatsappLink(config.whatsapp, t('whatsapp.general'));
+
+// Solo se envían al navegador los textos que usa el menú.
+const navT = Object.fromEntries(Object.entries(dict).filter(([k]) => k.startsWith('nav.')));
+
+const navCategories =categories.map((c: any) => ({
+  slug: c.slug,
+  name: c.name,
+  products: c.products.map((p: any) => ({ slug: p.slug, menu: p.menu, href: p.href })),
+}));
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  '@id': site,
+  name: config.siteName,
+  description: config.seoDescription,
+  url: site,
+  image: config.heroImage ?? undefined,
+  telephone: config.phone || undefined,
+  email: config.email || undefined,
+  address: { '@type': 'PostalAddress', addressLocality: 'Cozumel', addressRegion: 'Quintana Roo', postalCode: '77600', addressCountry: 'MX' },
+  geo: { '@type': 'GeoCoordinates', latitude: 20.5083, longitude: -86.9458 },
+  sameAs: [config.instagram, config.facebook].filter(Boolean),
+};
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href={config.favicon} />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
+    <meta name="geo.region" content="MX-ROO" />
+    <meta name="geo.placename" content="Cozumel" />
+    <link rel="canonical" href={canonical} />
+    {Object.entries(langUrls).map(([l, href]) => <link rel="alternate" hreflang={l} href={`${site}${href}`} />)}
+    <link rel="alternate" hreflang="x-default" href={`${site}${langUrls.en}`} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta property="og:locale" content={lang === 'es' ? 'es_MX' : 'en_US'} />
+    <meta property="og:site_name" content={config.siteName} />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </head>
+  <body>
+    <div class={wrapperClass}>
+      <header>
+        <Navigation
+          client:load
+          t={navT}
+          lang={lang}
+          isHome={isHome}
+          homeHref={localePath(lang, '/')}
+          faqsHref={localePath(lang, '/faqs')}
+          siteName={config.siteName}
+          logo={config.logo}
+          langUrls={langUrls}
+          categories={navCategories}
+        />
+      </header>
+      <slot />
+      <footer>
+        <Footer t={dict} facebook={config.facebook} instagram={config.instagram} whatsappUrl={whatsappUrl} />
+      </footer>
+      <WhatsAppButton url={whatsappUrl} />
+    </div>
+  </body>
+</html>

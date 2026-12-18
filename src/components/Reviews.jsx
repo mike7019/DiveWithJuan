@@ -1,14 +1,10 @@
 import React, { useState } from 'react';
-import { useLanguage } from '../context/useLanguage';
-import { translations } from '../translations/translations';
 import { FaFacebook, FaInstagram } from 'react-icons/fa';
 import emailjs from '@emailjs/browser';
 import './Reviews.css';
 
-const Reviews = () => {
-  const { language } = useLanguage();
-  const t = translations[language].contact;
-  
+/** Formulario de contacto (EmailJS) e información de contacto. */
+const Reviews = ({ t, contact, emailjsConfig }) => {
   const [formData, setFormData] = useState({
     name: '',
     lastName: '',
@@ -31,7 +27,7 @@ const Reviews = () => {
     e.preventDefault();
     setIsSubmitting(true);
     setSubmitStatus(null);
-    
+
     const templateParams = {
       name: `${formData.name} ${formData.lastName}`,
       email: formData.email,
@@ -39,18 +35,14 @@ const Reviews = () => {
       message: formData.message
     };
 
-    console.log('Sending email with params:', templateParams);
-
     emailjs.send(
-      'service_hrlpo4l',
-      'template_dv3hys9',
+      emailjsConfig.service,
+      emailjsConfig.template,
       templateParams,
-      'JFL2czoF08w-b414Z'
+      emailjsConfig.publicKey
     )
-    .then((response) => {
-      console.log('SUCCESS!', response.status, response.text);
+    .then(() => {
       setSubmitStatus('success');
-      // Reset form
       setFormData({
         name: '',
         lastName: '',
@@ -60,7 +52,7 @@ const Reviews = () => {
       });
     })
     .catch((error) => {
-      console.error('FAILED...', error);
+      console.error('No se pudo enviar el mensaje', error);
       setSubmitStatus('error');
     })
     .finally(() => {
@@ -73,31 +65,43 @@ const Reviews = () => {
       <div className="container">
         <div className="contact-wrapper">
           <div className="contact-info">
-            <h2 className="section-title">{t.title}</h2>
-            
-            <div className="info-item">
-              <p className="info-text"><strong>Juan De San Benito</strong></p>
-            </div>
+            <h2 className="section-title">{t['contact.title']}</h2>
 
-            <div className="info-item">
-              <p className="info-text">Cozumel, Quintana Roo, México</p>
-            </div>
+            {contact.name && (
+              <div className="info-item">
+                <p className="info-text"><strong>{contact.name}</strong></p>
+              </div>
+            )}
 
-            <div className="info-item">
-              <p className="info-text">+52 984 277 2929</p>
-            </div>
+            {contact.location && (
+              <div className="info-item">
+                <p className="info-text">{contact.location}</p>
+              </div>
+            )}
 
-            <div className="info-item">
-              <p className="info-text">socialdivingclubcozumel@gmail.com</p>
-            </div>
+            {contact.phone && (
+              <div className="info-item">
+                <p className="info-text">{contact.phone}</p>
+              </div>
+            )}
+
+            {contact.email && (
+              <div className="info-item">
+                <p className="info-text">{contact.email}</p>
+              </div>
+            )}
 
             <div className="social-links">
-              <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-                <FaFacebook />
-              </a>
-              <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-                <FaInstagram />
-              </a>
+              {contact.facebook && (
+                <a href={contact.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+                  <FaFacebook />
+                </a>
+              )}
+              {contact.instagram && (
+                <a href={contact.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+                  <FaInstagram />
+                </a>
+              )}
             </div>
           </div>
 
@@ -108,7 +112,7 @@ const Reviews = () => {
                   <input
                     type="text"
                     name="name"
-                    placeholder={t.name}
+                    placeholder={t['contact.name']}
                     value={formData.name}
                     onChange={handleChange}
                     required
@@ -118,7 +122,7 @@ const Reviews = () => {
                   <input
                     type="text"
                     name="lastName"
-                    placeholder={t.lastName}
+                    placeholder={t['contact.lastName']}
                     value={formData.lastName}
                     onChange={handleChange}
                     required
@@ -131,7 +135,7 @@ const Reviews = () => {
                   <input
                     type="email"
                     name="email"
-                    placeholder={`${t.email} *`}
+                    placeholder={`${t['contact.email']} *`}
                     value={formData.email}
                     onChange={handleChange}
                     required
@@ -141,7 +145,7 @@ const Reviews = () => {
                   <input
                     type="tel"
                     name="phone"
-                    placeholder={`${t.phone} *`}
+                    placeholder={`${t['contact.phone']} *`}
                     value={formData.phone}
                     onChange={handleChange}
                     required
@@ -152,7 +156,7 @@ const Reviews = () => {
               <div className="form-group">
                 <textarea
                   name="message"
-                  placeholder={t.messagePlaceholder}
+                  placeholder={t['contact.messagePlaceholder']}
                   value={formData.message}
                   onChange={handleChange}
                   rows="6"
@@ -162,21 +166,18 @@ const Reviews = () => {
 
               {submitStatus === 'success' && (
                 <div className="submit-message success">
-                  {language === 'en' ? '✓ Message sent successfully!' : '✓ ¡Mensaje enviado exitosamente!'}
+                  {t['contact.success']}
                 </div>
               )}
-              
+
               {submitStatus === 'error' && (
                 <div className="submit-message error">
-                  {language === 'en' ? '✗ Error sending message. Please try again.' : '✗ Error al enviar el mensaje. Por favor intenta de nuevo.'}
+                  {t['contact.error']}
                 </div>
               )}
 
               <button type="submit" className="submit-btn" disabled={isSubmitting}>
-                {isSubmitting 
-                  ? (language === 'en' ? 'Sending...' : 'Enviando...') 
-                  : t.send
-                }
+                {isSubmitting ? t['contact.sending'] : t['contact.send']}
               </button>
             </form>
           </div>

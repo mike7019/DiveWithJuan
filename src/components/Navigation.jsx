@@ -1,27 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
 import { FaBars, FaTimes } from 'react-icons/fa';
 import LanguageSelector from './LanguageSelector';
-import { useLanguage } from '../context/useLanguage';
-import { translations } from '../translations/translations';
 import './Navigation.css';
 
-const Navigation = () => {
+/**
+ * @param {{
+ *   t: Record<string,string>, lang: string, isHome: boolean, homeHref: string, faqsHref: string,
+ *   siteName: string, logo: string, langUrls: Record<string,string>,
+ *   categories: { slug: string, name: string, products: { slug: string, menu: string, href: string }[] }[]
+ * }} props
+ */
+const Navigation = ({ t, lang, isHome, homeHref, faqsHref, siteName, logo, langUrls, categories }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
-  const { language } = useLanguage();
-  const t = translations[language].nav;
-  const baseUrl = import.meta.env.BASE_URL;
-  const location = useLocation();
-  const isHomePage = location.pathname === '/';
 
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 50);
     };
-    window.addEventListener('scroll', handleScroll);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
@@ -34,11 +32,7 @@ const Navigation = () => {
   }, []);
 
   useEffect(() => {
-    if (!isIOS) {
-      return;
-    }
-
-    if (!menuOpen) {
+    if (!isIOS || !menuOpen) {
       return;
     }
 
@@ -66,8 +60,6 @@ const Navigation = () => {
 
   const handleLinkClick = () => {
     setMenuOpen(false);
-    // Don't close services immediately if we want to keep state, but usually we want to reset
-    // setServicesOpen(false); 
   };
 
   const toggleServices = (e) => {
@@ -75,104 +67,53 @@ const Navigation = () => {
     setServicesOpen(!servicesOpen);
   };
 
+  // En la página de inicio los enlaces son anclas; en las demás, vuelven al inicio.
+  const anchor = (id) => (isHome ? `#${id}` : `${homeHref}#${id}`);
+
   return (
     <nav className={`navigation ${isScrolled ? 'scrolled' : ''} ${isIOS ? 'is-ios' : ''}`}>
       <div className="container nav-container">
-        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)}>
+        <button className="menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu">
           <FaBars />
         </button>
 
         <div className="logo">
-          <a href="/">
-            <img src={`${baseUrl}socialdivingclub.ico`} alt="Social Diving Club Logo" className="logo-image" />
-            <span>Social Diving Club</span>
+          <a href={homeHref}>
+            <img src={logo} alt={`${siteName} Logo`} className="logo-image" />
+            <span>{siteName}</span>
           </a>
         </div>
 
         <ul className={`nav-links ${menuOpen ? 'active' : ''}`}>
-          <button className="menu-close" onClick={() => setMenuOpen(false)}>
+          <button className="menu-close" onClick={() => setMenuOpen(false)} aria-label="Close menu">
             <FaTimes />
           </button>
-          {isHomePage ? (
-            <>
-              <li><a href="#home" onClick={handleLinkClick}>{t.home}</a></li>
-              <li className="dropdown" onMouseEnter={() => window.innerWidth > 968 && setServicesOpen(true)} onMouseLeave={() => window.innerWidth > 968 && setServicesOpen(false)}>
-                <a href="#courses" onClick={toggleServices} className="dropdown-toggle">
-                  {t.services}
-                  <span className={`arrow ${servicesOpen ? 'up' : 'down'}`}></span>
-                </a>
-                <ul className={`dropdown-menu ${servicesOpen ? 'show' : ''}`}>
-                  <li className="dropdown-submenu">
-                    <span className="submenu-title">{t.diveCourses}</span>
-                    <ul className="submenu-items">
-                      <li><Link to="/course/discovery" onClick={handleLinkClick}>{t.dsd}</Link></li>
-                      <li><Link to="/course/open-water" onClick={handleLinkClick}>{t.openWater}</Link></li>
-                      <li><Link to="/course/advanced" onClick={handleLinkClick}>{t.advancedCourse}</Link></li>
-                      <li><Link to="/course/rescue" onClick={handleLinkClick}>{t.rescue}</Link></li>
-                      <li><Link to="/course/refresher" onClick={handleLinkClick}>{t.refresherCourse}</Link></li>
-                    </ul>
-                  </li>
-                  <li className="dropdown-submenu">
-                    <span className="submenu-title">{t.recreationalDiving}</span>
-                    <ul className="submenu-items">
-                      <li><Link to="/course/fun-dive" onClick={handleLinkClick}>{t.funDive}</Link></li>
-                      <li><Link to="/course/dive-packages" onClick={handleLinkClick}>{t.divePackages}</Link></li>
-                    </ul>
-                  </li>
-                  <li className="dropdown-submenu">
-                    <span className="submenu-title">{t.snorkeling}</span>
-                    <ul className="submenu-items">
-                      <li><Link to="/course/snorkel-trips" onClick={handleLinkClick}>{t.snorkelTrips}</Link></li>
-                    </ul>
-                  </li>
-                </ul>
-              </li>
-              <li><a href="#reviews" onClick={handleLinkClick}>{t.reviews}</a></li>
-              <li><a href="#contact" onClick={handleLinkClick}>{t.contact}</a></li>
-            </>
-          ) : (
-            <>
-              <li><Link to="/" onClick={handleLinkClick}>{t.home}</Link></li>
-              <li className="dropdown" onMouseEnter={() => window.innerWidth > 968 && setServicesOpen(true)} onMouseLeave={() => window.innerWidth > 968 && setServicesOpen(false)}>
-                <Link to="/#courses" onClick={toggleServices} className="dropdown-toggle">
-                  {t.services}
-                  <span className={`arrow ${servicesOpen ? 'up' : 'down'}`}></span>
-                </Link>
-                <ul className={`dropdown-menu ${servicesOpen ? 'show' : ''}`}>
-                  <li className="dropdown-submenu">
-                    <span className="submenu-title">{t.diveCourses}</span>
-                    <ul className="submenu-items">
-                      <li><Link to="/course/discovery" onClick={handleLinkClick}>{t.dsd}</Link></li>
-                      <li><Link to="/course/open-water" onClick={handleLinkClick}>{t.openWater}</Link></li>
-                      <li><Link to="/course/advanced" onClick={handleLinkClick}>{t.advancedCourse}</Link></li>
-                      <li><Link to="/course/rescue" onClick={handleLinkClick}>{t.rescue}</Link></li>
-                      <li><Link to="/course/refresher" onClick={handleLinkClick}>{t.refresherCourse}</Link></li>
-                    </ul>
-                  </li>
-                  <li className="dropdown-submenu">
-                    <span className="submenu-title">{t.recreationalDiving}</span>
-                    <ul className="submenu-items">
-                      <li><Link to="/course/fun-dive" onClick={handleLinkClick}>{t.funDive}</Link></li>
-                      <li><Link to="/course/dive-packages" onClick={handleLinkClick}>{t.divePackages}</Link></li>
-                    </ul>
-                  </li>
-                  <li className="dropdown-submenu">
-                    <span className="submenu-title">{t.snorkeling}</span>
-                    <ul className="submenu-items">
-                      <li><Link to="/course/snorkel-trips" onClick={handleLinkClick}>{t.snorkelTrips}</Link></li>
-                    </ul>
-                  </li>
-                </ul>
-              </li>
-              <li><Link to="/#reviews" onClick={handleLinkClick}>{t.reviews}</Link></li>
-              <li><Link to="/#contact" onClick={handleLinkClick}>{t.contact}</Link></li>
-            </>
-          )}
-          <li><Link to="/faqs" onClick={handleLinkClick}>{t.faqs}</Link></li>
+          <li><a href={isHome ? '#home' : homeHref} onClick={handleLinkClick}>{t['nav.home']}</a></li>
+          <li className="dropdown" onMouseEnter={() => window.innerWidth > 968 && setServicesOpen(true)} onMouseLeave={() => window.innerWidth > 968 && setServicesOpen(false)}>
+            <a href={anchor('courses')} onClick={toggleServices} className="dropdown-toggle">
+              {t['nav.services']}
+              <span className={`arrow ${servicesOpen ? 'up' : 'down'}`}></span>
+            </a>
+            <ul className={`dropdown-menu ${servicesOpen ? 'show' : ''}`}>
+              {categories.filter((cat) => cat.products.length > 0).map((cat) => (
+                <li className="dropdown-submenu" key={cat.slug}>
+                  <span className="submenu-title">{cat.name}</span>
+                  <ul className="submenu-items">
+                    {cat.products.map((p) => (
+                      <li key={p.slug}><a href={p.href} onClick={handleLinkClick}>{p.menu}</a></li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </li>
+          <li><a href={anchor('reviews')} onClick={handleLinkClick}>{t['nav.reviews']}</a></li>
+          <li><a href={anchor('contact')} onClick={handleLinkClick}>{t['nav.contact']}</a></li>
+          <li><a href={faqsHref} onClick={handleLinkClick}>{t['nav.faqs']}</a></li>
         </ul>
 
         <div className="nav-secondary">
-          <LanguageSelector />
+          <LanguageSelector lang={lang} urls={langUrls} />
         </div>
       </div>
 

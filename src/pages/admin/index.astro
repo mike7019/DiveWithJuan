@@ -1,0 +1,41 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { collections } from '../../cms/schema.js';
+
+const pb = Astro.locals.pb;
+const counts: Record<string, number> = {};
+await Promise.all(
+  collections.map(async (c) => {
+    try {
+      counts[c.name] = (await pb.collection(c.name).getList(1, 1, { fields: 'id' })).totalItems;
+    } catch {
+      counts[c.name] = 0;
+    }
+  }),
+);
+
+const descriptions: Record<string, string> = {
+  configuracion: 'Logo, contacto, redes, imágenes de portada, formularios médicos y SEO.',
+  categorias: 'Grupos del menú "Servicios".',
+  productos: 'Cursos de buceo y actividades: textos, precios, imágenes y paquetes.',
+  galeria: 'Fotos de la galería.',
+  resenas: 'Opiniones de clientes.',
+  faqs: 'Página de preguntas frecuentes.',
+  textos: 'Títulos y textos de todas las secciones del sitio.',
+};
+const href = (c: any) => (c.custom ? `/admin/${c.name}` : c.singleton ? `/admin/${c.name}/editar` : `/admin/${c.name}`);
+---
+
+<AdminLayout title="Inicio" active="inicio">
+  <h1>Hola 👋</h1>
+  <p class="sub">¿Qué quieres editar hoy? Los cambios se ven en el sitio al guardar.</p>
+  <div class="adm-grid">
+    {collections.map((c) => (
+      <a class="adm-tile" href={href(c)}>
+        <strong>{c.icon} {c.label}</strong>
+        <span>{descriptions[c.name]}</span>
+        {!c.singleton && <span style="display:block;margin-top:8px">{counts[c.name]} registros</span>}
+      </a>
+    ))}
+  </div>
+</AdminLayout>

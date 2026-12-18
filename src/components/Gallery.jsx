@@ -1,24 +1,15 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { FaChevronLeft, FaChevronRight, FaTimes } from 'react-icons/fa';
-import { useLanguage } from '../context/useLanguage';
-import { translations } from '../translations/translations';
 import './Gallery.css';
 
-const Gallery = () => {
-  const { language } = useLanguage();
-  const t = translations[language].gallery;
+/** @param {{ t: Record<string,string>, images: { thumb: string, full: string, alt: string }[] }} props */
+const Gallery = ({ t, images }) => {
   const [currentPage, setCurrentPage] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const imagesPerPage = 8;
 
-  // Cargar dinámicamente todas las imágenes de la carpeta assets/images-gallery
-  const imageModules = import.meta.glob('../assets/images-gallery/*.{jpg,jpeg,png,gif,webp}', { eager: true });
-  const images = Object.keys(imageModules)
-    .map(path => imageModules[path].default)
-    .sort(); // Ordenar alfabéticamente
-
-  const totalPages = Math.ceil(images.length / imagesPerPage);
+  const totalPages = Math.max(1, Math.ceil(images.length / imagesPerPage));
   const startIndex = currentPage * imagesPerPage;
   const endIndex = startIndex + imagesPerPage;
   const currentImages = images.slice(startIndex, endIndex);
@@ -26,14 +17,11 @@ const Gallery = () => {
   // Preload next page images
   useEffect(() => {
     const nextPageStartIndex = ((currentPage + 1) % totalPages) * imagesPerPage;
-    const nextPageEndIndex = nextPageStartIndex + imagesPerPage;
-    const nextPageImages = images.slice(nextPageStartIndex, nextPageEndIndex);
-    
-    nextPageImages.forEach(imageSrc => {
+    images.slice(nextPageStartIndex, nextPageStartIndex + imagesPerPage).forEach((image) => {
       const img = new Image();
-      img.src = imageSrc;
+      img.src = image.thumb;
     });
-  }, [currentPage, totalPages, images, imagesPerPage]);
+  }, [currentPage, totalPages, images]);
 
   const goToPrevious = () => {
     setCurrentPage((prev) => (prev > 0 ? prev - 1 : totalPages - 1));
@@ -64,20 +52,13 @@ const Gallery = () => {
 
   // Preload adjacent images for faster transitions
   useEffect(() => {
-    if (lightboxOpen) {
+    if (lightboxOpen && images.length) {
       const preloadImage = (index) => {
-        if (index >= 0 && index < images.length) {
-          const img = new Image();
-          img.src = images[index];
-        }
+        const img = new Image();
+        img.src = images[index].full;
       };
-      
-      // Preload previous and next images
-      const prevIndex = currentImageIndex > 0 ? currentImageIndex - 1 : images.length - 1;
-      const nextIndex = currentImageIndex < images.length - 1 ? currentImageIndex + 1 : 0;
-      
-      preloadImage(prevIndex);
-      preloadImage(nextIndex);
+      preloadImage(currentImageIndex > 0 ? currentImageIndex - 1 : images.length - 1);
+      preloadImage(currentImageIndex < images.length - 1 ? currentImageIndex + 1 : 0);
     }
   }, [lightboxOpen, currentImageIndex, images]);
 
@@ -93,36 +74,38 @@ const Gallery = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lightboxOpen, closeLightbox, goToPreviousImage, goToNextImage]);
 
+  if (!images.length) return null;
+
   return (
     <section className="gallery section" id="gallery" aria-labelledby="gallery-title">
       <div className="container">
         <div className="gallery-header">
-          <h2 className="section-title" id="gallery-title">{t.title}</h2>
-          <p className="gallery-subtitle">{t.subtitle}</p>
+          <h2 className="section-title" id="gallery-title">{t['gallery.title']}</h2>
+          <p className="gallery-subtitle">{t['gallery.subtitle']}</p>
         </div>
 
         <div className="gallery-grid">
           {currentImages.map((image, index) => (
-            <div 
-              key={startIndex + index} 
+            <div
+              key={startIndex + index}
               className="gallery-item"
               onClick={() => openLightbox(index)}
               role="button"
               tabIndex={0}
-              onKeyPress={(e) => e.key === 'Enter' && openLightbox(index)}
-              aria-label={`View scuba diving photo ${startIndex + index + 1} from Cozumel`}
+              onKeyDown={(e) => e.key === 'Enter' && openLightbox(index)}
+              aria-label={image.alt || `Photo ${startIndex + index + 1}`}
             >
-              <img src={image} alt={`Scuba diving in Cozumel - underwater photography by Juan Diving ${startIndex + index + 1}`} loading="lazy" />
+              <img src={image.thumb} alt={image.alt} loading="lazy" />
               <div className="gallery-overlay">
-                <span>Click me</span>
+                <span>{t['gallery.clickMe']}</span>
               </div>
             </div>
           ))}
         </div>
-        
+
         <div className="gallery-navigation">
-          <button 
-            className="gallery-nav-btn" 
+          <button
+            className="gallery-nav-btn"
             onClick={goToPrevious}
             aria-label="Previous images"
           >
@@ -131,8 +114,8 @@ const Gallery = () => {
           <span className="gallery-page-info">
             {currentPage + 1} / {totalPages}
           </span>
-          <button 
-            className="gallery-nav-btn" 
+          <button
+            className="gallery-nav-btn"
             onClick={goToNext}
             aria-label="Next images"
           >
@@ -144,12 +127,13 @@ const Gallery = () => {
       {/* Lightbox Modal */}
       {lightboxOpen && (
         <div className="lightbox-overlay" onClick={closeLightbox}>
-          <button className="lightbox-close" onClick={closeLightbox}>
+          <button className="lightbox-close" onClick={closeLightbox} aria-label="Close">
             <FaTimes />
           </button>
-          
-          <button 
-            className="lightbox-nav lightbox-prev" 
+
+          <button
+            className="lightbox-nav lightbox-prev"
+            aria-label="Previous"
             onClick={(e) => {
               e.stopPropagation();
               goToPreviousImage();
@@ -159,12 +143,12 @@ const Gallery = () => {
           </button>
 
           <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
-            <img 
-              src={images[currentImageIndex]} 
-              alt={`Gallery ${currentImageIndex + 1}`}
-              style={{ 
-                maxWidth: '90vw', 
-                maxHeight: '90vh', 
+            <img
+              src={images[currentImageIndex].full}
+              alt={images[currentImageIndex].alt}
+              style={{
+                maxWidth: '90vw',
+                maxHeight: '90vh',
                 objectFit: 'contain',
                 display: 'block'
               }}
@@ -174,8 +158,9 @@ const Gallery = () => {
             </div>
           </div>
 
-          <button 
-            className="lightbox-nav lightbox-next" 
+          <button
+            className="lightbox-nav lightbox-next"
+            aria-label="Next"
             onClick={(e) => {
               e.stopPropagation();
               goToNextImage();

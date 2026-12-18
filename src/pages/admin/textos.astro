@@ -1,0 +1,80 @@
+---
+// Todos los textos del sitio en una sola pantalla, agrupados por sección.
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { invalidateContent } from '../../lib/content.js';
+
+const pb = Astro.locals.pb;
+let error = '';
+
+const textos = await pb.collection('textos').getFullList({ sort: 'orden,clave' });
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  let changed = 0;
+  try {
+    for (const t of textos) {
+      const es = String(form.get(`${t.id}.es`) ?? t.es);
+      const en = String(form.get(`${t.id}.en`) ?? t.en);
+      if (es !== t.es || en !== t.en) {
+        await pb.collection('textos').update(t.id, { es, en });
+        changed++;
+      }
+    }
+    invalidateContent();
+    const group = form.get('_group');
+    return Astro.redirect(`/admin/textos?ok=${encodeURIComponent(`${changed} textos actualizados ✔`)}${group ? `#${encodeURIComponent(String(group))}` : ''}`);
+  } catch (err: any) {
+    error = err?.response?.message || 'No se pudieron guardar los textos.';
+  }
+}
+
+const groups = new Map<string, any[]>();
+for (const t of textos) {
+  const g = t.grupo || 'Otros';
+  if (!groups.has(g)) groups.set(g, []);
+  groups.get(g)!.push(t);
+}
+const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^\w]+/g, '-');
+---
+
+<AdminLayout title="Textos del sitio" active="textos">
+  <div class="adm-head">
+    <div>
+      <h1>📝 Textos del sitio</h1>
+      <p class="sub">Títulos, botones y párrafos de todas las secciones, en español e inglés. Los textos de cada curso se editan en "Cursos y actividades".</p>
+    </div>
+  </div>
+  <p class="sub">
+    Ir a:
+    {[...groups.keys()].map((g, i) => <>{i > 0 && ' · '}<a href={`#${slug(g)}`}>{g}</a></>)}
+  </p>
+
+  {error && <p class="adm-error" role="alert">{error}</p>}
+
+  <form method="post" class="adm-form">
+    {[...groups.entries()].map(([group, items]) => (
+      <fieldset class="adm-fieldset" id={slug(group)}>
+        <legend>{group}</legend>
+        {items.map((t: any) => (
+          <>
+            <div class="adm-field">
+              <label for={`${t.id}-es`}>{t.etiqueta} (ES)</label>
+              {t.largo
+                ? <textarea id={`${t.id}-es`} name={`${t.id}.es`} rows="5">{t.es}</textarea>
+                : <input id={`${t.id}-es`} type="text" name={`${t.id}.es`} value={t.es} />}
+            </div>
+            <div class="adm-field">
+              <label for={`${t.id}-en`}>{t.etiqueta} (EN)</label>
+              {t.largo
+                ? <textarea id={`${t.id}-en`} name={`${t.id}.en`} rows="5">{t.en}</textarea>
+                : <input id={`${t.id}-en`} type="text" name={`${t.id}.en`} value={t.en} />}
+            </div>
+          </>
+        ))}
+      </fieldset>
+    ))}
+    <div class="adm-actions">
+      <button class="adm-btn" type="submit">Guardar todos los textos</button>
+    </div>
+  </form>
+</AdminLayout>
