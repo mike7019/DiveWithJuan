@@ -41,3 +41,7 @@ seed/media/sitio/videos/*.mp4
 # Configuración local de Claude Code
 .claude/
 pb_migrations/
+.env.*
+!.env.example
+.hostinger/
+.hostinger/
