@@ -231,12 +231,14 @@ async function seedConfig(pb) {
       emailjs_service: 'service_hrlpo4l',
       emailjs_template: 'template_dv3hys9',
       emailjs_public_key: 'JFL2czoF08w-b414Z',
+      ocultar_nombre: true, // el logo horizontal ya incluye el nombre
     });
     logStep('Configuración general creada');
   }
   await attachFiles(pb, 'configuracion', record, {
-    logo: 'sitio/socialdivingclub.ico',
-    favicon: 'sitio/socialdivingclub.ico',
+    logo: 'sitio/logo-horizontal.png',
+    logo_claro: 'sitio/logo-horizontal-claro.png',
+    favicon: 'sitio/favicon.ico',
     hero_imagen: 'galeria/pexels-harvey-clements-13141095-15288622.jpg',
     features_fondo: 'cursos/fondo para discover mesoamerican reef.jpg',
     sobre_mi_foto: 'sitio/about me.jpeg',

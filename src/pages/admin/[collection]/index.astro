@@ -1,6 +1,7 @@
 ---
-// Listado de registros de una colección, con borrado y (en la galería) subida múltiple.
+// Listado de registros de una colección, con búsqueda, borrado y (en la galería) subida múltiple.
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import Icon from '../../../admin/Icon.astro';
 import { getCollection, expandField } from '../../../cms/schema.js';
 import { invalidateContent } from '../../../lib/content.js';
 import { fileUrl } from '../../../lib/pb.js';
@@ -20,7 +21,7 @@ if (Astro.request.method === 'POST') {
     if (action === 'delete') {
       await pb.collection(col.name).delete(String(form.get('id')));
       invalidateContent();
-      return Astro.redirect(`/admin/${col.name}?ok=${encodeURIComponent('Eliminado ✔')}`);
+      return Astro.redirect(`/admin/${col.name}?ok=${encodeURIComponent('Registro eliminado')}`);
     }
     if (action === 'upload' && col.name === 'galeria') {
       const files = form.getAll('imagenes').filter((f): f is File => typeof f === 'object' && f.size > 0);
@@ -30,7 +31,8 @@ if (Astro.request.method === 'POST') {
         await pb.collection('galeria').create({ imagen: file, orden: orden++, visible: true });
       }
       invalidateContent();
-      return Astro.redirect(`/admin/galeria?ok=${encodeURIComponent(`${files.length} imágenes subidas ✔`)}`);
+      const msg = files.length === 1 ? '1 imagen subida' : `${files.length} imágenes subidas`;
+      return Astro.redirect(`/admin/galeria?ok=${encodeURIComponent(msg)}`);
     }
   } catch (err: any) {
     error = err?.response?.message || 'No se pudo completar la acción.';
@@ -43,87 +45,222 @@ if (Astro.request.method === 'POST') {
 const items = await pb.collection(col.name).getFullList({ sort: col.sort ? `${col.sort},created` : '-created' });
 
 const allFields = col.fields.flatMap(expandField);
-const columns = (col.listColumns ?? []).map((name: string) => allFields.find((f: any) => f.name === name)).filter(Boolean);
+const columnNames: string[] = col.listColumns ?? [];
+const titleField = columnNames.find((n) => allFields.find((f: any) => f.name === n && f.type !== 'file')) ?? '';
+const extra = columnNames
+  .filter((n) => n !== titleField && n !== 'visible' && n !== 'orden')
+  .map((n) => allFields.find((f: any) => f.name === n))
+  .filter((f: any) => f && f.type !== 'file');
+const hasVisible = columnNames.includes('visible');
+const hasOrder = columnNames.includes('orden');
+const thumbField = col.fields.find((f: any) => f.type === 'file' && (f.accept ?? '').startsWith('image'))?.name;
 
-// Nombres de las categorías para mostrar en la columna de relación
+// Nombres de las relaciones (p. ej. la categoría de cada producto)
 const relationLabels: Record<string, Record<string, string>> = {};
 for (const f of col.fields.filter((f: any) => f.type === 'relation')) {
   const rel = await pb.collection(f.collection).getFullList();
   relationLabels[f.name] = Object.fromEntries(rel.map((r: any) => [r.id, r[f.display] ?? r.id]));
 }
 
-function cell(field: any, item: any) {
+function cellText(field: any, item: any): string {
   const v = item[field.name];
-  if (field.type === 'bool') return { pill: v ? 'Sí' : 'No', yes: !!v };
-  if (field.type === 'file') return { img: fileUrl(item, field.name, '100x100') };
-  if (field.type === 'relation') return { text: relationLabels[field.name]?.[v] ?? '—' };
-  return { text: v === null || v === undefined || v === '' ? '—' : String(v) };
+  if (field.type === 'relation') return relationLabels[field.name]?.[v] ?? '—';
+  if (field.type === 'date') return v ? new Date(v).toLocaleDateString('es-MX', { dateStyle: 'medium' }) : '—';
+  if (v === null || v === undefined || v === '') return '—';
+  return String(v);
 }
-const labelOf = (item: any) => item.titulo_es || item.nombre_es || item.nombre || item.pregunta_es || item.alt_es || 'este registro';
+const labelOf = (item: any) => item.titulo_es || item.nombre_es || item.nombre || item.pregunta_es || item.alt_es || 'Sin título';
+const subOf = (item: any) => (item.slug ? `/${item.slug}` : col.name === 'resenas' ? item.pais : '');
+const searchText = (item: any) =>
+  [labelOf(item), subOf(item), ...extra.map((f: any) => cellText(f, item))].join(' ').toLowerCase();
+const visibleCount = hasVisible ? items.filter((i: any) => i.visible).length : items.length;
+const isGrid = col.listView === 'grid';
+const edit = (item: any) => `/admin/${col.name}/${item.id}`;
 ---
 
-<AdminLayout title={col.label} active={col.name}>
-  <div class="adm-head">
-    <div>
-      <h1>{col.icon} {col.label}</h1>
-      <p class="sub">{items.length} {items.length === 1 ? 'registro' : 'registros'}. El orden menor aparece primero en el sitio.</p>
+<AdminLayout title={col.label} active={col.name} crumbs={[{ label: col.label }]}>
+  <div class="adm-page-head">
+    <div class="lead">
+      <span class="adm-page-icon"><Icon name={col.icon} size={20} /></span>
+      <div>
+        <h1>{col.label}</h1>
+        <p>{col.description}</p>
+      </div>
     </div>
-    <a class="adm-btn" href={`/admin/${col.name}/nuevo`}>+ Nuevo</a>
+    <div class="actions">
+      <a class="adm-btn primary" href={`/admin/${col.name}/nuevo`}><Icon name="plus" size={16} /> Nuevo</a>
+    </div>
   </div>
 
-  {error && <p class="adm-error" role="alert">{error}</p>}
+  {error && <div class="adm-alert error" role="alert"><Icon name="alert" /> <span>{error}</span></div>}
 
   {col.name === 'galeria' && (
-    <form method="post" enctype="multipart/form-data" class="adm-card" style="margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <form method="post" enctype="multipart/form-data" class="adm-dropzone" data-dropzone>
       <input type="hidden" name="_action" value="upload" />
-      <strong>Subir varias fotos a la vez:</strong>
-      <input type="file" name="imagenes" accept="image/*" multiple required />
-      <button class="adm-btn" type="submit">Subir</button>
+      <span class="ic"><Icon name="upload" size={18} /></span>
+      <div class="txt">
+        <strong data-drop-title>Subir fotos</strong>
+        <span data-drop-sub>Arrastra imágenes aquí o elige varias a la vez. Se publican al final de la galería.</span>
+      </div>
+      <label class="adm-btn secondary sm">
+        Elegir archivos
+        <input type="file" name="imagenes" accept="image/*" multiple required style="position:absolute;opacity:0;width:1px;height:1px" />
+      </label>
+      <button class="adm-btn primary sm" type="submit" hidden data-drop-submit><Icon name="upload" size={15} /> Subir</button>
     </form>
   )}
 
   {items.length === 0 ? (
-    <div class="adm-card">Todavía no hay registros. <a href={`/admin/${col.name}/nuevo`}>Crea el primero</a>.</div>
+    <div class="adm-card adm-empty">
+      <div class="ic"><Icon name="inbox" size={22} /></div>
+      <h3>Todavía no hay registros</h3>
+      <p>Crea el primero para que aparezca en el sitio.</p>
+      <a class="adm-btn primary" href={`/admin/${col.name}/nuevo`}><Icon name="plus" size={16} /> Crear registro</a>
+    </div>
   ) : (
-    <table class="adm-table">
-      <thead>
-        <tr>
-          {columns.map((c: any) => <th>{c.label}</th>)}
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item: any) => (
-          <tr>
-            {columns.map((c: any) => {
-              const v = cell(c, item);
-              return (
-                <td>
-                  {'img' in v ? (v.img ? <img class="adm-thumb" src={v.img} alt="" loading="lazy" /> : '—')
-                    : 'pill' in v ? <span class:list={['adm-pill', { yes: v.yes }]}>{v.pill}</span>
-                    : <a href={`/admin/${col.name}/${item.id}`}>{v.text}</a>}
-                </td>
-              );
-            })}
-            <td class="actions">
-              <a class="adm-btn ghost small" href={`/admin/${col.name}/${item.id}`}>Editar</a>
-              <form method="post" data-confirm={`¿Eliminar "${labelOf(item)}"? Esta acción no se puede deshacer.`}>
-                <input type="hidden" name="_action" value="delete" />
-                <input type="hidden" name="id" value={item.id} />
-                <button class="adm-btn danger small" type="submit">Eliminar</button>
-              </form>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <div class="adm-toolbar">
+        <label class="adm-search">
+          <Icon name="search" />
+          <span class="sr-only">Buscar</span>
+          <input type="search" placeholder="Buscar…" data-search autocomplete="off" />
+        </label>
+        <span class="meta">
+          {items.length} {items.length === 1 ? 'registro' : 'registros'}
+          {hasVisible && visibleCount !== items.length && <> · {items.length - visibleCount} ocultos</>}
+        </span>
+      </div>
+
+      {isGrid ? (
+        <div class="adm-gallery" data-list>
+          {items.map((item: any) => (
+            <div class="adm-card adm-gallery-item" data-item={searchText(item)}>
+              <a class="img" href={edit(item)}>
+                {thumbField && item[thumbField] && <img src={fileUrl(item, thumbField, '400x0')} alt={item.alt_es ?? ''} loading="lazy" />}
+                {hasVisible && !item.visible && <span class="adm-badge off">Oculta</span>}
+              </a>
+              <div class="info">
+                <span class="t">
+                  {item.alt_es || <span class="faint">Sin descripción</span>}
+                  {hasOrder && <small>Orden {item.orden ?? '—'}</small>}
+                </span>
+                <a class="adm-icon-btn" href={edit(item)} title="Editar" aria-label="Editar"><Icon name="pencil" /></a>
+                <form method="post" data-confirm="Se eliminará esta foto de la galería. Esta acción no se puede deshacer.">
+                  <input type="hidden" name="_action" value="delete" />
+                  <input type="hidden" name="id" value={item.id} />
+                  <button class="adm-icon-btn danger" type="submit" title="Eliminar" aria-label="Eliminar"><Icon name="trash" /></button>
+                </form>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div class="adm-card adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>{allFields.find((f: any) => f.name === titleField)?.label?.replace(/\s*\((ES|EN)\)$/, '') ?? 'Nombre'}</th>
+                {extra.map((f: any) => <th class="hide-sm">{f.label.replace(/\s*\((ES|EN)\)$/, '').replace(/\s*\(.*\)$/, '')}</th>)}
+                {hasVisible && <th>Estado</th>}
+                {hasOrder && <th class="hide-sm">Orden</th>}
+                <th><span class="sr-only">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody data-list>
+              {items.map((item: any) => (
+                <tr data-item={searchText(item)}>
+                  <td>
+                    <div class="adm-title-cell">
+                      {thumbField && (
+                        item[thumbField]
+                          ? <img class="adm-thumb" src={fileUrl(item, thumbField, '100x100')} alt="" loading="lazy" />
+                          : <span class="adm-thumb"><Icon name="image" /></span>
+                      )}
+                      <div>
+                        <a href={edit(item)}>{labelOf(item)}</a>
+                        {subOf(item) && <span class="sub">{subOf(item)}</span>}
+                      </div>
+                    </div>
+                  </td>
+                  {extra.map((f: any) => (
+                    <td class="hide-sm">
+                      {f.name === 'estrellas'
+                        ? <span class="adm-stars" aria-label={`${item.estrellas} de 5`}>{'★'.repeat(item.estrellas || 0)}<span class="faint">{'★'.repeat(5 - (item.estrellas || 0))}</span></span>
+                        : f.type === 'select'
+                          ? <span class:list={['adm-badge plain', { accent: item[f.name] === 'curso' }]}>{cellText(f, item).charAt(0).toUpperCase() + cellText(f, item).slice(1)}</span>
+                          : <span class="muted">{cellText(f, item)}</span>}
+                    </td>
+                  ))}
+                  {hasVisible && (
+                    <td>{item.visible ? <span class="adm-badge on">Publicado</span> : <span class="adm-badge off">Oculto</span>}</td>
+                  )}
+                  {hasOrder && <td class="num hide-sm">{item.orden ?? '—'}</td>}
+                  <td class="row-actions">
+                    <div class="adm-row-actions">
+                      <a class="adm-icon-btn" href={edit(item)} title="Editar" aria-label={`Editar ${labelOf(item)}`}><Icon name="pencil" /></a>
+                      <form method="post" data-confirm={`Se eliminará «${labelOf(item)}». Esta acción no se puede deshacer.`}>
+                        <input type="hidden" name="_action" value="delete" />
+                        <input type="hidden" name="id" value={item.id} />
+                        <button class="adm-icon-btn danger" type="submit" title="Eliminar" aria-label={`Eliminar ${labelOf(item)}`}><Icon name="trash" /></button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div class="adm-card adm-no-results" data-no-results>No hay resultados para esa búsqueda.</div>
+    </>
   )}
 </AdminLayout>
 
 <script>
-  document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (e) => {
-      if (!confirm(form.dataset.confirm)) e.preventDefault();
+  // Búsqueda instantánea en la lista
+  const search = document.querySelector<HTMLInputElement>('[data-search]');
+  const rows = document.querySelectorAll<HTMLElement>('[data-item]');
+  const empty = document.querySelector<HTMLElement>('[data-no-results]');
+  search?.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    rows.forEach((r) => {
+      const ok = !q || (r.dataset.item ?? '').includes(q);
+      r.hidden = !ok;
+      if (ok) shown++;
     });
+    if (empty) empty.style.display = shown ? 'none' : 'block';
   });
+
+  // Galería: arrastrar y soltar fotos
+  const zone = document.querySelector<HTMLFormElement>('[data-dropzone]');
+  if (zone) {
+    const input = zone.querySelector<HTMLInputElement>('input[type=file]')!;
+    const submit = zone.querySelector<HTMLButtonElement>('[data-drop-submit]')!;
+    const title = zone.querySelector<HTMLElement>('[data-drop-title]')!;
+    const sub = zone.querySelector<HTMLElement>('[data-drop-sub]')!;
+    const update = () => {
+      const n = input.files?.length ?? 0;
+      submit.hidden = n === 0;
+      if (n) {
+        title.textContent = n === 1 ? '1 foto lista para subir' : `${n} fotos listas para subir`;
+        sub.textContent = Array.from(input.files!).map((f) => f.name).slice(0, 4).join(', ') + (n > 4 ? '…' : '');
+      }
+    };
+    input.addEventListener('change', update);
+    ['dragenter', 'dragover'].forEach((ev) =>
+      zone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        zone.classList.add('over');
+      }),
+    );
+    ['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.remove('over')));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const files = (e as DragEvent).dataTransfer?.files;
+      if (!files?.length) return;
+      input.files = files;
+      update();
+    });
+  }
 </script>

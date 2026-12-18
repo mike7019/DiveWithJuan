@@ -5,7 +5,8 @@
 //   /admin/configuracion/editar   -> editar la configuración general (registro único)
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import FieldInput from '../../../admin/FieldInput.astro';
-import { getCollection, expandField } from '../../../cms/schema.js';
+import Icon from '../../../admin/Icon.astro';
+import { getCollection, expandField, formSections } from '../../../cms/schema.js';
 import { parseForm, pbErrors } from '../../../admin/forms.js';
 import { invalidateContent } from '../../../lib/content.js';
 
@@ -50,7 +51,7 @@ if (Astro.request.method === 'POST') {
       }
       invalidateContent();
       const next = form.get('_next') === 'stay' ? `/admin/${col.name}/${col.singleton ? 'editar' : record.id}` : listUrl;
-      return Astro.redirect(`${next}?ok=${encodeURIComponent('Cambios guardados ✔')}`);
+      return Astro.redirect(`${next}?ok=${encodeURIComponent('Cambios guardados')}`);
     } catch (err: any) {
       errors = pbErrors(err);
       formError = err?.response?.message || 'No se pudo guardar. Revisa los campos marcados.';
@@ -69,42 +70,125 @@ for (const f of col.fields.filter((f: any) => f.type === 'relation')) {
   relationOptions[f.name] = items.map((it: any) => ({ value: it.id, label: it[f.display] ?? it.id }));
 }
 
-const title = col.singleton ? col.label : isNew ? `Nuevo: ${col.label}` : `Editar: ${record?.titulo_es ?? record?.nombre_es ?? record?.nombre ?? record?.pregunta_es ?? col.label}`;
-const publicLink = col.name === 'productos' && record?.slug ? `/course/${record.slug}` : null;
+const sections = formSections(col);
+const mainSections = sections.filter((s: any) => !s.aside);
+const asideSections = sections.filter((s: any) => s.aside);
+const showToc = mainSections.length > 3;
+const hasAside = asideSections.length > 0 || showToc;
+
+const recordName = record?.titulo_es || record?.nombre_es || record?.nombre || record?.pregunta_es || record?.alt_es || '';
+const title = col.singleton ? col.label : isNew ? `Nuevo registro` : recordName || 'Sin título';
+const publicLink = col.name === 'productos' && record?.slug && !isNew ? `/course/${record.slug}` : null;
+const crumbs = col.singleton ? [{ label: col.label }] : [{ label: col.label, href: listUrl }, { label: isNew ? 'Nuevo' : title }];
+const updated = record?.updated ? new Date(record.updated).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : null;
+
+/** Campos que siempre ocupan las dos columnas. */
+const alwaysFull = (f: any) => ['textarea', 'list_i18n', 'packages', 'bool', 'i18n'].includes(f.type);
+/** Los campos cortos van de dos en dos; uno que quedaría solo en su fila se estira. */
+const fullSet = new Set<string>();
+for (const s of mainSections) {
+  let col = 0;
+  s.fields.forEach((f: any, i: number) => {
+    if (alwaysFull(f)) return void (col = 0);
+    const next = s.fields[i + 1];
+    if (col === 0 && (!next || alwaysFull(next))) return void fullSet.add(f.name);
+    col = col === 0 ? 1 : 0;
+  });
+}
+const isFull = (f: any) => alwaysFull(f) || fullSet.has(f.name);
+const hasErr = (f: any) => expandField(f).some((p: any) => errors[p.name]);
 ---
 
-<AdminLayout title={title} active={col.name}>
-  <div class="adm-head">
-    <div>
-      {!col.singleton && <a href={listUrl}>← {col.label}</a>}
-      <h1>{title}</h1>
-      {publicLink && <p class="sub"><a href={publicLink} target="_blank" rel="noopener">Ver en el sitio ↗</a></p>}
+<AdminLayout title={col.singleton ? col.label : `${title} · ${col.label}`} active={col.name} crumbs={crumbs}>
+  <div class="adm-page-head">
+    <div class="lead">
+      <span class="adm-page-icon"><Icon name={col.icon} size={20} /></span>
+      <div>
+        <h1>{title}</h1>
+        <p>
+          {col.singleton ? col.description : isNew ? `Crea un registro en ${col.label}.` : updated ? `Última modificación: ${updated}` : col.label}
+        </p>
+      </div>
+    </div>
+    <div class="actions">
+      {publicLink && <a class="adm-btn secondary" href={publicLink} target="_blank" rel="noopener"><Icon name="external" size={15} /> Ver en el sitio</a>}
+      {!col.singleton && !isNew && (
+        <form method="post" action={listUrl} data-confirm={`Se eliminará «${recordName || 'este registro'}». Esta acción no se puede deshacer.`}>
+          <input type="hidden" name="_action" value="delete" />
+          <input type="hidden" name="id" value={record.id} />
+          <button class="adm-btn danger-ghost" type="submit"><Icon name="trash" size={15} /> Eliminar</button>
+        </form>
+      )}
     </div>
   </div>
 
-  {formError && <p class="adm-error" role="alert">{formError}</p>}
+  {formError && <div class="adm-alert error" role="alert"><Icon name="alert" /> <span>{formError}</span></div>}
 
-  <form method="post" enctype="multipart/form-data" class="adm-form">
-    <div class="adm-fieldset">
-      {col.fields.map((field: any) => {
-        const parts = expandField(field);
-        const paired = parts.length > 1;
-        return parts.map((p: any) => (
-          <FieldInput field={p} record={record} error={errors[p.name]} options={relationOptions[p.name]} full={!paired} />
-        ));
-      })}
+  <form method="post" enctype="multipart/form-data" data-guard>
+    <div class:list={['adm-form-layout', { single: !hasAside }]}>
+      <div class="adm-form-main">
+        {mainSections.map((s: any) => (
+          <section class="adm-card adm-section" id={s.id} aria-labelledby={`${s.id}-t`}>
+            <div class="adm-section-head">
+              <h2 id={`${s.id}-t`}>{s.title}</h2>
+              {s.description && <p>{s.description}</p>}
+            </div>
+            <div class="adm-section-body">
+              {s.fields.map((field: any) => {
+                const parts = expandField(field);
+                if (parts.length > 1) {
+                  return (
+                    <div class:list={['adm-field full', { 'has-error': hasErr(field) }]} role="group" aria-labelledby={`g_${field.name}`}>
+                      <span class="adm-label" id={`g_${field.name}`}>{field.label}{field.required && <span class="req" aria-hidden="true">*</span>}</span>
+                      <div class="adm-i18n-grid">
+                        {parts.map((p: any) => <FieldInput field={p} record={record} error={errors[p.name]} lang />)}
+                      </div>
+                      {field.help && <span class="adm-help">{field.help}</span>}
+                    </div>
+                  );
+                }
+                return <FieldInput field={field} record={record} error={errors[field.name]} options={relationOptions[field.name]} full={isFull(field)} />;
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {hasAside && (
+        <aside class="adm-form-aside">
+          {asideSections.map((s: any) => (
+            <section class="adm-card adm-section" aria-labelledby={`${s.id}-t`}>
+              <div class="adm-section-head"><h2 id={`${s.id}-t`}>{s.title}</h2></div>
+              <div class="adm-section-body">
+                {s.fields.flatMap((field: any) => expandField(field)).map((p: any) => (
+                  <FieldInput field={p} record={record} error={errors[p.name]} options={relationOptions[p.name]} full />
+                ))}
+              </div>
+            </section>
+          ))}
+          {showToc && (
+            <nav class="adm-card adm-toc adm-toc-card" aria-label="Secciones">
+              <div class="adm-toc-title">En esta página</div>
+              {mainSections.map((s: any) => <a href={`#${s.id}`} data-toc={s.id}>{s.title}</a>)}
+            </nav>
+          )}
+        </aside>
+      )}
     </div>
 
-    <div class="adm-actions">
-      <button class="adm-btn" type="submit">Guardar</button>
-      <button class="adm-btn ghost" type="submit" name="_next" value="stay">Guardar y seguir editando</button>
+    <div class="adm-savebar">
+      <span class="status" data-status>{isNew ? 'Registro nuevo' : 'Sin cambios'}</span>
       <a class="adm-btn ghost" href={listUrl}>Cancelar</a>
+      {!col.singleton && <button class="adm-btn secondary" type="submit" name="_next" value="stay">Guardar y seguir</button>}
+      <button class="adm-btn primary" type="submit" name={col.singleton ? '_next' : undefined} value={col.singleton ? 'stay' : undefined}>
+        <Icon name="check" size={15} /> Guardar
+      </button>
     </div>
   </form>
 </AdminLayout>
 
 <script>
-  // Agregar / quitar paquetes sin recargar la página.
+  // Paquetes: agregar / quitar sin recargar.
   document.querySelectorAll<HTMLElement>('[data-packages]').forEach((box) => {
     const name = box.dataset.packages!;
     const rows = box.querySelector('[data-rows]')!;
@@ -119,10 +203,49 @@ const publicLink = col.name === 'productos' && record?.slug ? `/course/${record.
       });
       next++;
       rows.appendChild(row);
+      row.querySelector('input')?.focus();
+      box.closest('form')?.dispatchEvent(new Event('change'));
     });
     box.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('[data-remove]');
-      if (btn) btn.closest('[data-row]')?.remove();
+      if (!btn) return;
+      btn.closest('[data-row]')?.remove();
+      box.closest('form')?.dispatchEvent(new Event('change'));
     });
   });
+
+  // Archivos: vista previa inmediata del archivo elegido.
+  document.querySelectorAll<HTMLElement>('[data-media]').forEach((box) => {
+    const input = box.querySelector<HTMLInputElement>('input[type=file]')!;
+    const preview = box.querySelector<HTMLElement>('[data-preview]')!;
+    const name = box.querySelector<HTMLElement>('[data-filename]')!;
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      name.textContent = `${file.name} · se subirá al guardar`;
+      name.classList.remove('empty');
+      box.classList.add('pending');
+      const url = URL.createObjectURL(file);
+      if (file.type.startsWith('image/')) preview.innerHTML = `<img src="${url}" alt="">`;
+      else if (file.type.startsWith('video/')) preview.innerHTML = `<video src="${url}" muted></video>`;
+    });
+  });
+
+  // Índice de secciones: resalta la sección visible.
+  const links = document.querySelectorAll<HTMLAnchorElement>('[data-toc]');
+  if (links.length) {
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          links.forEach((l) => l.classList.toggle('on', l.dataset.toc === e.target.id));
+        });
+      },
+      { rootMargin: '-80px 0px -60% 0px' },
+    );
+    links.forEach((l) => {
+      const el = document.getElementById(l.dataset.toc!);
+      if (el) obs.observe(el);
+    });
+  }
 </script>

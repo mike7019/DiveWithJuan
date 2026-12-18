@@ -508,3 +508,24 @@
     right: 8px;
   }
 }
+/* Logo horizontal (incluye el nombre): más bajo y nunca más ancho que el espacio libre */
+.logo .logo-image--wide,
+.navigation.scrolled .logo .logo-image--wide {
+  height: 72px;
+  max-width: 60vw;
+}
+
+@media (max-width: 968px) {
+  .logo .logo-image--wide,
+  .navigation.scrolled .logo .logo-image--wide {
+    height: 56px;
+  }
+}
+
+@media (max-width: 480px) {
+  .logo .logo-image--wide,
+  .navigation.scrolled .logo .logo-image--wide {
+    height: 46px;
+    max-width: 58vw;
+  }
+}

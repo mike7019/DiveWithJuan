@@ -15,12 +15,23 @@ export const collections = [
   {
     name: 'configuracion',
     label: 'Configuración general',
-    icon: '⚙️',
+    icon: 'settings',
+    description: 'Logo, contacto, redes, imágenes de portada, formularios médicos y SEO.',
     singleton: true,
+    sections: [
+      { id: 'identidad', title: 'Identidad', description: 'Nombre, logotipos e ícono de la pestaña del navegador.', fields: ['nombre_sitio', 'favicon', 'logo', 'logo_claro', 'ocultar_nombre'] },
+      { id: 'contacto', title: 'Contacto y redes', description: 'Datos que aparecen en el pie de página, el botón de WhatsApp y la ficha de Google.', fields: ['instructor_nombre', 'whatsapp', 'telefono_visible', 'email', 'ubicacion', 'facebook_url', 'instagram_url'] },
+      { id: 'imagenes', title: 'Imágenes del sitio', description: 'Video de portada y fondos de cada sección.', fields: ['hero_video', 'hero_imagen', 'features_fondo', 'sobre_mi_foto', 'cozumel_fondo', 'faq_imagen'] },
+      { id: 'documentos', title: 'Formularios médicos', description: 'PDF que se enlaza en los requisitos de los cursos.', fields: ['formulario_medico_en', 'formulario_medico_es'] },
+      { id: 'seo', title: 'Buscadores (SEO)', description: 'Cómo aparece la página de inicio en Google y al compartirla.', fields: ['seo_titulo', 'seo_descripcion'] },
+      { id: 'emailjs', title: 'Formulario de contacto', description: 'Credenciales de EmailJS para enviar los mensajes del formulario.', fields: ['emailjs_service', 'emailjs_template', 'emailjs_public_key'] },
+    ],
     publicRead: true,
     fields: [
       { type: 'text', name: 'nombre_sitio', label: 'Nombre del sitio', required: true },
-      { type: 'file', name: 'logo', label: 'Logo', accept: 'image/*', help: 'Se muestra en la barra de navegación.' },
+      { type: 'file', name: 'logo', label: 'Logo', accept: 'image/*', help: 'Se muestra en la barra de navegación. Mejor PNG con fondo transparente.' },
+      { type: 'file', name: 'logo_claro', label: 'Logo claro (opcional)', accept: 'image/*', help: 'Versión blanca del logo para cuando el menú está sobre la portada oscura. Si lo dejas vacío se usa el logo normal.' },
+      { type: 'bool', name: 'ocultar_nombre', label: 'Ocultar el nombre del sitio junto al logo', help: 'Actívalo si tu logo ya incluye el nombre.' },
       { type: 'file', name: 'favicon', label: 'Favicon (ícono de la pestaña)', accept: 'image/*,.ico' },
       { type: 'text', name: 'instructor_nombre', label: 'Nombre del instructor' },
       { type: 'text', name: 'whatsapp', label: 'WhatsApp (formato internacional, solo números)', help: 'Ejemplo: 5219842772929', pattern: '^[0-9]*$' },
@@ -47,7 +58,12 @@ export const collections = [
   {
     name: 'categorias',
     label: 'Categorías',
-    icon: '🗂️',
+    icon: 'folder',
+    description: 'Grupos del menú «Servicios».',
+    sections: [
+      { title: 'Contenido', fields: ['nombre'] },
+      { title: 'Publicación', aside: true, fields: ['visible', 'slug', 'orden'] },
+    ],
     publicRead: 'visible',
     sort: 'orden',
     listColumns: ['nombre_es', 'slug', 'orden', 'visible'],
@@ -61,7 +77,16 @@ export const collections = [
   {
     name: 'productos',
     label: 'Cursos y actividades',
-    icon: '🤿',
+    icon: 'waves',
+    description: 'Cursos de buceo y actividades: textos, precios, imágenes y paquetes.',
+    sections: [
+      { title: 'Publicación', aside: true, fields: ['visible', 'en_inicio', 'tipo', 'categoria', 'slug', 'orden'] },
+      { title: 'Contenido', description: 'Textos de la tarjeta y de la página de detalle.', fields: ['titulo', 'menu', 'resumen', 'boton', 'descripcion', 'detalle'] },
+      { title: 'Precio y duración', fields: ['precio', 'duracion'] },
+      { title: 'Imágenes', description: 'El encuadre mueve la foto hacia arriba o hacia abajo dentro del recorte.', fields: ['imagen', 'foco_imagen', 'imagen_portada', 'foco_portada'] },
+      { title: 'Detalles', description: 'Listas de la página de detalle: un elemento por línea.', fields: ['destacados', 'requisitos', 'incluye', 'formulario_medico'] },
+      { title: 'Paquetes', description: 'Opciones con precio propio (por ejemplo, paquetes de inmersiones).', fields: ['paquetes'] },
+    ],
     publicRead: 'visible',
     sort: 'orden',
     listColumns: ['titulo_es', 'tipo', 'categoria', 'orden', 'visible'],
@@ -94,7 +119,13 @@ export const collections = [
   {
     name: 'galeria',
     label: 'Galería',
-    icon: '🖼️',
+    icon: 'image',
+    description: 'Fotos de la galería.',
+    listView: 'grid',
+    sections: [
+      { title: 'Imagen', fields: ['imagen', 'alt'] },
+      { title: 'Publicación', aside: true, fields: ['visible', 'orden'] },
+    ],
     publicRead: 'visible',
     sort: 'orden',
     listColumns: ['imagen', 'alt_es', 'orden', 'visible'],
@@ -108,7 +139,12 @@ export const collections = [
   {
     name: 'resenas',
     label: 'Reseñas de clientes',
-    icon: '⭐',
+    icon: 'star',
+    description: 'Opiniones de clientes.',
+    sections: [
+      { title: 'Reseña', fields: ['nombre', 'pais', 'estrellas', 'fecha', 'texto'] },
+      { title: 'Publicación', aside: true, fields: ['visible', 'orden'] },
+    ],
     publicRead: 'visible',
     sort: 'orden',
     listColumns: ['nombre', 'pais', 'estrellas', 'visible'],
@@ -125,7 +161,12 @@ export const collections = [
   {
     name: 'faqs',
     label: 'Preguntas frecuentes',
-    icon: '❓',
+    icon: 'help',
+    description: 'Página de preguntas frecuentes.',
+    sections: [
+      { title: 'Contenido', fields: ['pregunta', 'respuesta'] },
+      { title: 'Publicación', aside: true, fields: ['visible', 'orden'] },
+    ],
     publicRead: 'visible',
     sort: 'orden',
     listColumns: ['pregunta_es', 'orden', 'visible'],
@@ -139,7 +180,8 @@ export const collections = [
   {
     name: 'textos',
     label: 'Textos del sitio',
-    icon: '📝',
+    icon: 'type',
+    description: 'Títulos, botones y párrafos de todas las secciones.',
     publicRead: true,
     custom: true, // se edita en /admin/textos (todos a la vez, agrupados)
     sort: 'orden',
@@ -184,6 +226,22 @@ export function expandField(field) {
 
 export function getCollection(name) {
   return collections.find((c) => c.name === name);
+}
+
+/**
+ * Secciones del formulario de una colección. Los campos que no estén en ninguna
+ * sección se agregan al final en "Otros datos", así nunca queda un campo sin mostrar.
+ */
+export function formSections(collection) {
+  const sections = (collection.sections ?? [{ title: 'Datos', fields: collection.fields.map((f) => f.name) }]).map((s, i) => ({
+    id: s.id ?? `s${i}`,
+    ...s,
+    fields: s.fields.map((n) => collection.fields.find((f) => f.name === n)).filter(Boolean),
+  }));
+  const used = new Set(sections.flatMap((s) => s.fields.map((f) => f.name)));
+  const rest = collection.fields.filter((f) => !used.has(f.name));
+  if (rest.length) sections.push({ id: 'otros', title: 'Otros datos', fields: rest });
+  return sections;
 }
 
 export function editableCollections() {

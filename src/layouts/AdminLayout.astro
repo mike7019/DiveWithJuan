@@ -1,57 +1,222 @@
 ---
 import '../admin/admin.css';
-import { collections } from '../cms/schema.js';
+import Icon from '../admin/Icon.astro';
+import { getCollection } from '../cms/schema.js';
 
+interface Crumb {
+  label: string;
+  href?: string;
+}
 interface Props {
   title: string;
   active?: string;
+  crumbs?: Crumb[];
 }
-const { title, active } = Astro.props;
+const { title, active, crumbs = [] } = Astro.props;
 const user = Astro.locals.user;
-const flash = Astro.url.searchParams.get('ok');
+const flash = (Astro.url.searchParams.get('ok') ?? '').replace(/\s*✔\s*$/, '');
+
+const hrefOf = (c: any) => (c.custom ? `/admin/${c.name}` : c.singleton ? `/admin/${c.name}/editar` : `/admin/${c.name}`);
+const groups = [
+  { label: 'Contenido', items: ['productos', 'categorias', 'galeria', 'resenas', 'faqs', 'textos'] },
+  { label: 'Sitio', items: ['configuracion'] },
+].map((g) => ({ ...g, items: g.items.map((n) => getCollection(n)).filter(Boolean) }));
+
+const userName = user ? String(user.name || user.email.split('@')[0]) : '';
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico" />
     <title>{title} · Panel</title>
+    <script is:inline>
+      // Aplica el tema antes de pintar para evitar el parpadeo.
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('adm-theme'); } catch (e) {}
+        var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body class="adm">
     {user ? (
       <div class="adm-shell">
-        <aside class="adm-side">
-          <a class="adm-brand" href="/admin">Panel del sitio</a>
-          <nav>
-            <a href="/admin" class={active === 'inicio' ? 'on' : ''}>🏠 Inicio</a>
-            {collections.map((c) => (
-              <a
-                href={c.custom ? `/admin/${c.name}` : c.singleton ? `/admin/${c.name}/editar` : `/admin/${c.name}`}
-                class={active === c.name ? 'on' : ''}
-              >
-                {c.icon} {c.label}
-              </a>
+        <aside class="adm-side" id="adm-side" aria-label="Menú del panel">
+          <a class="adm-brand" href="/admin">
+            <span class="adm-brand-mark"><img src="/favicon.ico" alt="" /></span>
+            <span>
+              <span class="adm-brand-name">Social Diving Club</span>
+              <span class="adm-brand-sub" style="display:block">Panel de contenido</span>
+            </span>
+          </a>
+          <nav class="adm-nav">
+            <a href="/admin" class:list={{ on: active === 'inicio' }}>
+              <Icon name="dashboard" /> Inicio
+            </a>
+            {groups.map((g) => (
+              <>
+                <div class="adm-nav-label">{g.label}</div>
+                {g.items.map((c: any) => (
+                  <a href={hrefOf(c)} class:list={{ on: active === c.name }} aria-current={active === c.name ? 'page' : undefined}>
+                    <Icon name={c.icon} /> {c.label}
+                  </a>
+                ))}
+              </>
             ))}
           </nav>
           <div class="adm-side-foot">
-            <a href="/" target="_blank" rel="noopener">Ver sitio ↗</a>
-            <span class="adm-user">{user.email}</span>
+            <span class="adm-avatar" aria-hidden="true">{userName.slice(0, 1)}</span>
+            <span class="adm-user">
+              <strong>{userName}</strong>
+              <span title={user.email}>{user.email}</span>
+            </span>
             <form method="post" action="/admin/logout">
-              <button type="submit" class="adm-link">Cerrar sesión</button>
+              <button type="submit" class="adm-icon-btn" title="Cerrar sesión" aria-label="Cerrar sesión">
+                <Icon name="logout" />
+              </button>
             </form>
           </div>
         </aside>
-        <main class="adm-main">
-          {flash && <p class="adm-flash" role="status">{flash}</p>}
-          <slot />
-        </main>
+        <div class="adm-overlay" data-nav-close></div>
+
+        <div class="adm-body">
+          <header class="adm-top">
+            <button type="button" class="adm-icon-btn adm-menu-btn" data-nav-open aria-label="Abrir menú" aria-controls="adm-side">
+              <Icon name="menu" size={18} />
+            </button>
+            <nav class="adm-crumbs" aria-label="Ruta">
+              <a href="/admin">Panel</a>
+              {crumbs.map((c, i) => (
+                <>
+                  <Icon name="chevronRight" size={14} />
+                  {c.href && i < crumbs.length - 1 ? <a href={c.href}>{c.label}</a> : <span class="current">{c.label}</span>}
+                </>
+              ))}
+            </nav>
+            <div class="adm-top-actions">
+              <a class="adm-btn ghost sm" href="/" target="_blank" rel="noopener">
+                <Icon name="external" size={15} /><span class="lbl">Ver sitio</span>
+              </a>
+              <button type="button" class="adm-icon-btn adm-theme" data-theme-toggle aria-label="Cambiar tema claro / oscuro" title="Cambiar tema">
+                <span class="moon"><Icon name="moon" /></span>
+                <span class="sun"><Icon name="sun" /></span>
+              </button>
+            </div>
+          </header>
+          <main class="adm-main">
+            <slot />
+          </main>
+        </div>
       </div>
     ) : (
-      <main class="adm-center">
+      <main class="adm-auth">
+        <button type="button" class="adm-icon-btn adm-theme adm-auth-theme" data-theme-toggle aria-label="Cambiar tema claro / oscuro" title="Cambiar tema">
+          <span class="moon"><Icon name="moon" /></span>
+          <span class="sun"><Icon name="sun" /></span>
+        </button>
         <slot />
       </main>
     )}
+
+    {flash && (
+      <div class="adm-toast" role="status" data-toast>
+        <Icon name="checkCircle" size={18} />
+        <span>{flash}</span>
+      </div>
+    )}
+
+    <dialog class="adm-dialog" id="adm-confirm" aria-labelledby="adm-confirm-title">
+      <div class="adm-dialog-body">
+        <span class="ic"><Icon name="trash" size={18} /></span>
+        <div>
+          <h2 id="adm-confirm-title">¿Eliminar?</h2>
+          <p data-confirm-text></p>
+        </div>
+      </div>
+      <div class="adm-dialog-foot">
+        <button type="button" class="adm-btn secondary" data-confirm-cancel>Cancelar</button>
+        <button type="button" class="adm-btn danger" data-confirm-ok>Eliminar</button>
+      </div>
+    </dialog>
   </body>
 </html>
+
+<script>
+  // Tema claro / oscuro
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('adm-theme', next);
+      } catch {}
+    });
+  });
+
+  // Menú lateral en móvil
+  const body = document.body;
+  document.querySelector('[data-nav-open]')?.addEventListener('click', () => body.classList.add('nav-open'));
+  document.querySelector('[data-nav-close]')?.addEventListener('click', () => body.classList.remove('nav-open'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') body.classList.remove('nav-open');
+  });
+
+  // Aviso de "guardado": se oculta solo y se limpia de la URL
+  const toast = document.querySelector<HTMLElement>('[data-toast]');
+  if (toast) {
+    const url = new URL(location.href);
+    url.searchParams.delete('ok');
+    history.replaceState(null, '', url);
+    setTimeout(() => {
+      toast.classList.add('hide');
+      setTimeout(() => toast.remove(), 300);
+    }, 3500);
+  }
+
+  // Confirmación de borrado con un modal en lugar de confirm()
+  const dialog = document.getElementById('adm-confirm') as HTMLDialogElement;
+  let pending: HTMLFormElement | null = null;
+  document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (e) => {
+      if (form.dataset.confirmed) return;
+      e.preventDefault();
+      pending = form;
+      dialog.querySelector('[data-confirm-text]')!.textContent = form.dataset.confirm ?? '';
+      dialog.showModal();
+    });
+  });
+  dialog.querySelector('[data-confirm-cancel]')!.addEventListener('click', () => dialog.close());
+  dialog.querySelector('[data-confirm-ok]')!.addEventListener('click', () => {
+    if (!pending) return;
+    pending.dataset.confirmed = '1';
+    dialog.close();
+    pending.requestSubmit();
+  });
+
+  // Avisar antes de salir con cambios sin guardar
+  document.querySelectorAll<HTMLFormElement>('form[data-guard]').forEach((form) => {
+    const bar = form.querySelector('.adm-savebar');
+    const status = bar?.querySelector('[data-status]');
+    let dirty = false;
+    const set = (value: boolean, text?: string) => {
+      dirty = value;
+      bar?.classList.toggle('dirty', value);
+      if (status && text) status.textContent = text;
+    };
+    // Las páginas con su propio conteo (Textos) avisan con el evento `adm:dirty`.
+    const counted = form.dataset.guard === 'count';
+    form.addEventListener('adm:dirty', (e) => set(Boolean((e as CustomEvent).detail)));
+    const mark = () => !counted && !dirty && set(true, 'Cambios sin guardar');
+    form.addEventListener('input', mark);
+    form.addEventListener('change', mark);
+    form.addEventListener('submit', () => (dirty = false));
+    window.addEventListener('beforeunload', (e) => {
+      if (dirty) e.preventDefault();
+    });
+  });
+</script>

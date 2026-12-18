@@ -1,6 +1,7 @@
 ---
 // Todos los textos del sitio en una sola pantalla, agrupados por sección.
 import AdminLayout from '../../layouts/AdminLayout.astro';
+import Icon from '../../admin/Icon.astro';
 import { invalidateContent } from '../../lib/content.js';
 
 const pb = Astro.locals.pb;
@@ -21,8 +22,8 @@ if (Astro.request.method === 'POST') {
       }
     }
     invalidateContent();
-    const group = form.get('_group');
-    return Astro.redirect(`/admin/textos?ok=${encodeURIComponent(`${changed} textos actualizados ✔`)}${group ? `#${encodeURIComponent(String(group))}` : ''}`);
+    const msg = changed === 0 ? 'No había cambios' : changed === 1 ? '1 texto actualizado' : `${changed} textos actualizados`;
+    return Astro.redirect(`/admin/textos?ok=${encodeURIComponent(msg)}`);
   } catch (err: any) {
     error = err?.response?.message || 'No se pudieron guardar los textos.';
   }
@@ -34,47 +35,121 @@ for (const t of textos) {
   if (!groups.has(g)) groups.set(g, []);
   groups.get(g)!.push(t);
 }
-const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^\w]+/g, '-');
+const slug = (s: string) => 'g-' + s.toLowerCase().normalize('NFD').replace(/[^\w]+/g, '-');
+const searchText = (t: any) => [t.etiqueta, t.clave, t.es, t.en].join(' ').toLowerCase();
 ---
 
-<AdminLayout title="Textos del sitio" active="textos">
-  <div class="adm-head">
-    <div>
-      <h1>📝 Textos del sitio</h1>
-      <p class="sub">Títulos, botones y párrafos de todas las secciones, en español e inglés. Los textos de cada curso se editan en "Cursos y actividades".</p>
+<AdminLayout title="Textos del sitio" active="textos" crumbs={[{ label: 'Textos del sitio' }]}>
+  <div class="adm-page-head">
+    <div class="lead">
+      <span class="adm-page-icon"><Icon name="type" size={20} /></span>
+      <div>
+        <h1>Textos del sitio</h1>
+        <p>Títulos, botones y párrafos de cada sección, en español e inglés. Los textos de cada curso se editan en «Cursos y actividades».</p>
+      </div>
     </div>
   </div>
-  <p class="sub">
-    Ir a:
-    {[...groups.keys()].map((g, i) => <>{i > 0 && ' · '}<a href={`#${slug(g)}`}>{g}</a></>)}
-  </p>
 
-  {error && <p class="adm-error" role="alert">{error}</p>}
+  {error && <div class="adm-alert error" role="alert"><Icon name="alert" /> <span>{error}</span></div>}
 
-  <form method="post" class="adm-form">
-    {[...groups.entries()].map(([group, items]) => (
-      <fieldset class="adm-fieldset" id={slug(group)}>
-        <legend>{group}</legend>
-        {items.map((t: any) => (
-          <>
-            <div class="adm-field">
-              <label for={`${t.id}-es`}>{t.etiqueta} (ES)</label>
-              {t.largo
-                ? <textarea id={`${t.id}-es`} name={`${t.id}.es`} rows="5">{t.es}</textarea>
-                : <input id={`${t.id}-es`} type="text" name={`${t.id}.es`} value={t.es} />}
-            </div>
-            <div class="adm-field">
-              <label for={`${t.id}-en`}>{t.etiqueta} (EN)</label>
-              {t.largo
-                ? <textarea id={`${t.id}-en`} name={`${t.id}.en`} rows="5">{t.en}</textarea>
-                : <input id={`${t.id}-en`} type="text" name={`${t.id}.en`} value={t.en} />}
-            </div>
-          </>
+  <div class="adm-toolbar">
+    <label class="adm-search">
+      <Icon name="search" />
+      <span class="sr-only">Buscar texto</span>
+      <input type="search" placeholder="Buscar un texto…" data-search autocomplete="off" />
+    </label>
+    <span class="meta">{textos.length} textos · {groups.size} secciones</span>
+  </div>
+
+  <form method="post" data-guard="count">
+    <div class="adm-texts">
+      <nav class="adm-card adm-toc adm-texts-nav" aria-label="Secciones">
+        <div class="adm-toc-title">Secciones</div>
+        {[...groups.entries()].map(([g, items]) => (
+          <a href={`#${slug(g)}`} data-toc={slug(g)}>{g}<span class="n">{items.length}</span></a>
         ))}
-      </fieldset>
-    ))}
-    <div class="adm-actions">
-      <button class="adm-btn" type="submit">Guardar todos los textos</button>
+      </nav>
+
+      <div class="adm-form-main">
+        {[...groups.entries()].map(([group, items]) => (
+          <section class="adm-card adm-section" id={slug(group)} aria-labelledby={`${slug(group)}-t`} data-group>
+            <div class="adm-card-head"><h2 id={`${slug(group)}-t`}>{group}</h2></div>
+            <div class="adm-text-cols" aria-hidden="true"><span>Texto</span><span>Español</span><span>English</span></div>
+            {items.map((t: any) => (
+              <div class="adm-text-row" data-row data-item={searchText(t)}>
+                <div class="name">
+                  <strong>{t.etiqueta || t.clave}</strong>
+                  <code>{t.clave}</code>
+                </div>
+                {(['es', 'en'] as const).map((lang) => (
+                  <div class="adm-lang">
+                    <label class="adm-lang-tag" for={`${t.id}-${lang}`} aria-label={`${t.etiqueta} (${lang.toUpperCase()})`}>{lang.toUpperCase()}</label>
+                    {t.largo
+                      ? <textarea id={`${t.id}-${lang}`} name={`${t.id}.${lang}`} rows="4" data-orig={t[lang]}>{t[lang]}</textarea>
+                      : <input id={`${t.id}-${lang}`} type="text" name={`${t.id}.${lang}`} value={t[lang]} data-orig={t[lang]} />}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </section>
+        ))}
+        <div class="adm-card adm-no-results" data-no-results>No hay textos que coincidan con la búsqueda.</div>
+      </div>
+    </div>
+
+    <div class="adm-savebar">
+      <span class="status" data-status>Sin cambios</span>
+      <button class="adm-btn primary" type="submit"><Icon name="check" size={15} /> Guardar textos</button>
     </div>
   </form>
 </AdminLayout>
+
+<script>
+  // Marca los textos modificados y cuenta los cambios
+  const status = document.querySelector<HTMLElement>('[data-status]');
+  const form = document.querySelector('form[data-guard]');
+  form?.addEventListener('input', () => {
+    let n = 0;
+    document.querySelectorAll<HTMLElement>('[data-row]').forEach((row) => {
+      const changed = [...row.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-orig]')].some((el) => el.value !== el.dataset.orig);
+      row.classList.toggle('changed', changed);
+      if (changed) n++;
+    });
+    if (status) status.textContent = n === 0 ? 'Sin cambios' : n === 1 ? '1 texto modificado' : `${n} textos modificados`;
+    form.dispatchEvent(new CustomEvent('adm:dirty', { detail: n > 0 }));
+  });
+
+  // Búsqueda
+  const search = document.querySelector<HTMLInputElement>('[data-search]');
+  const empty = document.querySelector<HTMLElement>('[data-no-results]');
+  search?.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    let total = 0;
+    document.querySelectorAll<HTMLElement>('[data-group]').forEach((g) => {
+      let shown = 0;
+      g.querySelectorAll<HTMLElement>('[data-item]').forEach((r) => {
+        const ok = !q || (r.dataset.item ?? '').includes(q);
+        r.hidden = !ok;
+        if (ok) shown++;
+      });
+      g.hidden = shown === 0;
+      total += shown;
+    });
+    if (empty) empty.style.display = total ? 'none' : 'block';
+  });
+
+  // Índice: resalta la sección visible
+  const links = document.querySelectorAll<HTMLAnchorElement>('[data-toc]');
+  const obs = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) links.forEach((l) => l.classList.toggle('on', l.dataset.toc === e.target.id));
+      });
+    },
+    { rootMargin: '-80px 0px -65% 0px' },
+  );
+  links.forEach((l) => {
+    const el = document.getElementById(l.dataset.toc!);
+    if (el) obs.observe(el);
+  });
+</script>

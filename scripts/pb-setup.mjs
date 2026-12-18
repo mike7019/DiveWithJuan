@@ -8,7 +8,7 @@
 import { collections, expandField, EDITOR_RULE } from '../src/cms/schema.js';
 import { connectSuperuser, logStep } from './lib/pb-admin.mjs';
 
-const IMAGE_THUMBS = ['400x0', '800x0', '1600x0', '100x100'];
+const IMAGE_THUMBS = ['400x0', '800x0', '1600x0', '100x100', '0x200'];
 const DEFAULT_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
 
 function toPbField(field, idsByName) {

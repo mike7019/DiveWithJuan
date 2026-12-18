@@ -1,0 +1,25 @@
+---
+import { icons } from './icons.js';
+
+interface Props {
+  name: keyof typeof icons | string;
+  size?: number;
+  class?: string;
+}
+const { name, size = 16, class: cls } = Astro.props;
+const body = (icons as Record<string, string>)[name] ?? '';
+---
+
+<svg
+  class:list={['adm-icon', cls]}
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.75"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  set:html={body}
+/>

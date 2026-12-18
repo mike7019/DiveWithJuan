@@ -1,5 +1,7 @@
 ---
 // Un campo del formulario del panel, generado a partir del esquema.
+// Con `lang` se dibuja como la mitad de un campo bilingüe (la etiqueta la pone el grupo).
+import Icon from './Icon.astro';
 import { inputValue, PACKAGE_FIELDS } from './forms.js';
 import { fileUrl } from '../lib/pb.js';
 
@@ -9,98 +11,133 @@ interface Props {
   error?: string;
   options?: { value: string; label: string }[];
   full?: boolean;
+  lang?: boolean;
 }
-const { field, record, error, options = [], full = false } = Astro.props;
+const { field, record, error, options = [], full = false, lang = false } = Astro.props;
 const id = `f_${field.name}`;
 const value = inputValue(field, record);
-const short = ['number', 'date', 'select', 'relation', 'email', 'url'].includes(field.type) || (field.type === 'text' && !field.lang);
+const width = field.type === 'number' && !full ? 'w-sm' : '';
 const currentFile = field.type === 'file' && record?.id ? record[field.name] : null;
 const currentUrl = currentFile ? fileUrl(record, field.name) : null;
 const isImage = (field.accept ?? '').startsWith('image');
 const isVideo = (field.accept ?? '').startsWith('video');
+const darkPreview = /claro|blanco/.test(field.name);
 const packages = field.type === 'packages' ? (Array.isArray(record?.paquetes) ? record.paquetes : []) : [];
+const describedBy = [field.help && !lang ? `${id}_help` : '', error ? `${id}_err` : ''].filter(Boolean).join(' ') || undefined;
+const rows = field.type === 'list' ? 6 : /^(detalle|respuesta|texto)/.test(field.name) ? 7 : 4;
+const acceptLabel = (field.accept ?? '').includes('.ico') ? 'Imagen PNG o ICO' : isImage ? 'Imagen (JPG, PNG, WebP)' : isVideo ? 'Video MP4' : (field.accept ?? '').includes('pdf') ? 'Documento PDF' : 'Archivo';
 ---
 
 {field.type === 'bool' ? (
   <div class:list={['adm-field', { full }]}>
-    <label class="adm-check">
-      <input type="checkbox" name={field.name} checked={!!value} />
-      {field.label}
+    <label class="adm-switch">
+      <input type="checkbox" role="switch" name={field.name} checked={!!value} />
+      <span class="track"></span>
+      <span class="txt">
+        <strong>{field.label}</strong>
+        {field.help && <span>{field.help}</span>}
+      </span>
     </label>
-    {field.help && <span class="help">{field.help}</span>}
   </div>
 ) : field.type === 'packages' ? (
   <div class="adm-field full" data-packages={field.name}>
-    <label>{field.label}</label>
-    <span class="help">Deja todo vacío si este producto no tiene paquetes.</span>
-    <div data-rows>
+    <div class="adm-pkgs" data-rows>
       {packages.map((pkg: any, i: number) => (
         <div class="adm-pkg" data-row>
-          <div class="adm-pkg-head">Paquete <button type="button" class="adm-btn danger small" data-remove>Quitar</button></div>
-          {PACKAGE_FIELDS.map((pf) => (
-            <div class:list={['adm-field', { full: pf.long }]}>
-              <label>{pf.label}</label>
-              {pf.long
-                ? <textarea name={`${field.name}.${i}.${pf.name}`} rows="3">{pkg[pf.name] ?? ''}</textarea>
-                : <input type="text" name={`${field.name}.${i}.${pf.name}`} value={pkg[pf.name] ?? ''} />}
-            </div>
-          ))}
+          <div class="adm-pkg-head">
+            <span>Paquete</span>
+            <button type="button" class="adm-icon-btn danger" data-remove aria-label="Quitar paquete" title="Quitar paquete"><Icon name="trash" /></button>
+          </div>
+          <div class="adm-pkg-body">
+            {PACKAGE_FIELDS.map((pf) => (
+              <div class:list={['adm-field', { full: pf.long }]}>
+                <label class="adm-label" for={`${field.name}_${i}_${pf.name}`}>{pf.label}</label>
+                {pf.long
+                  ? <textarea id={`${field.name}_${i}_${pf.name}`} name={`${field.name}.${i}.${pf.name}`} rows="3">{pkg[pf.name] ?? ''}</textarea>
+                  : <input id={`${field.name}_${i}_${pf.name}`} type="text" name={`${field.name}.${i}.${pf.name}`} value={pkg[pf.name] ?? ''} />}
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </div>
     <template data-template>
       <div class="adm-pkg" data-row>
-        <div class="adm-pkg-head">Paquete nuevo <button type="button" class="adm-btn danger small" data-remove>Quitar</button></div>
-        {PACKAGE_FIELDS.map((pf) => (
-          <div class:list={['adm-field', { full: pf.long }]}>
-            <label>{pf.label}</label>
-            {pf.long
-              ? <textarea data-name={pf.name} rows="3"></textarea>
-              : <input type="text" data-name={pf.name} />}
-          </div>
-        ))}
+        <div class="adm-pkg-head">
+          <span>Paquete nuevo</span>
+          <button type="button" class="adm-icon-btn danger" data-remove aria-label="Quitar paquete" title="Quitar paquete"><Icon name="trash" /></button>
+        </div>
+        <div class="adm-pkg-body">
+          {PACKAGE_FIELDS.map((pf) => (
+            <div class:list={['adm-field', { full: pf.long }]}>
+              <label class="adm-label">{pf.label}</label>
+              {pf.long ? <textarea data-name={pf.name} rows="3"></textarea> : <input type="text" data-name={pf.name} />}
+            </div>
+          ))}
+        </div>
       </div>
     </template>
-    <div><button type="button" class="adm-btn ghost small" data-add data-next={packages.length}>+ Agregar paquete</button></div>
+    <div>
+      <button type="button" class="adm-btn secondary sm" data-add data-next={packages.length}><Icon name="plus" size={15} /> Agregar paquete</button>
+    </div>
   </div>
 ) : (
-  <div class:list={['adm-field', { full }]}>
-    <label for={id}>{field.label}{field.required && ' *'}</label>
+  <div class:list={[lang ? 'adm-lang' : 'adm-field', { full, 'has-error': !!error }]}>
+    {lang
+      ? <label class="adm-lang-tag" for={id} aria-label={field.label}>{String(field.lang).toUpperCase()}</label>
+      : <label class="adm-label" for={id}>{field.label}{field.required && <span class="req" aria-hidden="true">*</span>}</label>}
+
     {field.type === 'textarea' && (
-      <textarea id={id} name={field.name} rows={field.name.startsWith('detalle') || field.name.startsWith('respuesta') ? 6 : 4}>{value}</textarea>
+      <textarea id={id} name={field.name} rows={rows} aria-describedby={describedBy}>{value}</textarea>
     )}
     {field.type === 'list' && (
-      <textarea id={id} name={field.name} rows="6" placeholder="Un elemento por línea">{value}</textarea>
+      <textarea id={id} name={field.name} rows={rows} placeholder="Un elemento por línea" aria-describedby={describedBy}>{value}</textarea>
     )}
-    {field.type === 'text' && <input id={id} type="text" name={field.name} value={value} required={field.required} pattern={field.pattern} style={short ? 'max-width:420px' : undefined} />}
-    {field.type === 'email' && <input id={id} type="email" name={field.name} value={value} style="max-width:420px" />}
-    {field.type === 'url' && <input id={id} type="url" name={field.name} value={value} placeholder="https://" style="max-width:420px" />}
-    {field.type === 'number' && <input id={id} type="number" name={field.name} value={value} min={field.min} max={field.max} step="any" style="max-width:160px" />}
-    {field.type === 'date' && <input id={id} type="date" name={field.name} value={value} style="max-width:220px" />}
+    {field.type === 'text' && <input id={id} class={width} type="text" name={field.name} value={value} required={field.required} pattern={field.pattern} aria-describedby={describedBy} />}
+    {field.type === 'email' && <input id={id} class={width} type="email" name={field.name} value={value} aria-describedby={describedBy} />}
+    {field.type === 'url' && <input id={id} class={width} type="url" name={field.name} value={value} placeholder="https://" aria-describedby={describedBy} />}
+    {field.type === 'number' && <input id={id} class={width} type="number" name={field.name} value={value} min={field.min} max={field.max} step="any" aria-describedby={describedBy} />}
+    {field.type === 'date' && <input id={id} class={width} type="date" name={field.name} value={value} aria-describedby={describedBy} />}
     {field.type === 'select' && (
-      <select id={id} name={field.name} required={field.required} style="max-width:320px">
+      <select id={id} class={width} name={field.name} required={field.required} aria-describedby={describedBy}>
         {!field.required && <option value="">—</option>}
-        {field.values.map((v: string) => <option value={v} selected={v === value}>{v}</option>)}
+        {field.values.map((v: string) => <option value={v} selected={v === value}>{v.charAt(0).toUpperCase() + v.slice(1)}</option>)}
       </select>
     )}
     {field.type === 'relation' && (
-      <select id={id} name={field.name} required={field.required} style="max-width:320px">
-        <option value="">— Elegir —</option>
+      <select id={id} class={width} name={field.name} required={field.required} aria-describedby={describedBy}>
+        <option value="">Elegir…</option>
         {options.map((o) => <option value={o.value} selected={o.value === value}>{o.label}</option>)}
       </select>
     )}
     {field.type === 'file' && (
-      <div class="adm-file">
-        {currentUrl && isImage && <a href={currentUrl} target="_blank" rel="noopener"><img src={`${currentUrl}?thumb=400x0`} alt="" /></a>}
-        {currentUrl && isVideo && <video src={currentUrl} muted controls preload="metadata"></video>}
-        {currentUrl && !isImage && !isVideo && <a href={currentUrl} target="_blank" rel="noopener">📄 {currentFile}</a>}
-        <input id={id} type="file" name={field.name} accept={field.accept} />
-        {currentUrl && !field.required && (
-          <label class="remove"><input type="checkbox" name={`${field.name}__remove`} /> Quitar archivo actual</label>
-        )}
+      <div class="adm-media" data-media>
+        <div class:list={['adm-media-preview', { dark: darkPreview }]} data-preview>
+          {currentUrl && isImage ? <img src={`${currentUrl}?thumb=400x0`} alt="" />
+            : currentUrl && isVideo ? <video src={currentUrl} muted preload="metadata"></video>
+            : <Icon name={isImage ? 'image' : isVideo ? 'video' : 'file'} size={22} />}
+        </div>
+        <div class="adm-media-info">
+          <div>
+            <div class:list={['adm-media-name', { empty: !currentFile }]} data-filename>{currentFile ?? 'Sin archivo'}</div>
+            <div class="adm-help">{acceptLabel}</div>
+          </div>
+          <div class="adm-media-actions">
+            <label class="adm-btn secondary sm">
+              <Icon name="upload" size={15} /> {currentFile ? 'Reemplazar' : 'Subir archivo'}
+              <input id={id} type="file" name={field.name} accept={field.accept} aria-describedby={describedBy} />
+            </label>
+            {currentUrl && (
+              <a class="adm-btn ghost sm" href={currentUrl} target="_blank" rel="noopener"><Icon name="eye" size={15} /> Ver</a>
+            )}
+            {currentUrl && !field.required && (
+              <label class="adm-media-remove"><input type="checkbox" name={`${field.name}__remove`} /> Quitar</label>
+            )}
+          </div>
+        </div>
       </div>
     )}
-    {field.help && <span class="help">{field.help}</span>}
-    {error && <span class="err">{error}</span>}
+    {field.help && !lang && <span class="adm-help" id={`${id}_help`}>{field.help}</span>}
+    {error && <span class="adm-err" id={`${id}_err`}><Icon name="alert" size={14} />{error}</span>}
   </div>
 )}

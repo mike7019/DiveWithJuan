@@ -1,41 +1,149 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { collections } from '../../cms/schema.js';
+import Icon from '../../admin/Icon.astro';
+import { collections, getCollection } from '../../cms/schema.js';
 
 const pb = Astro.locals.pb;
-const counts: Record<string, number> = {};
+
+// Total, publicados y última edición de cada colección
+const stats: Record<string, { total: number; visible: number | null; updated: string | null }> = {};
 await Promise.all(
-  collections.map(async (c) => {
+  collections.map(async (c: any) => {
     try {
-      counts[c.name] = (await pb.collection(c.name).getList(1, 1, { fields: 'id' })).totalItems;
+      const col = pb.collection(c.name);
+      const last = await col.getList(1, 1, { sort: '-updated', fields: 'id,updated' });
+      const hasVisible = c.fields.some((f: any) => f.name === 'visible');
+      const visible = hasVisible ? (await col.getList(1, 1, { filter: 'visible = true', fields: 'id' })).totalItems : null;
+      stats[c.name] = { total: last.totalItems, visible, updated: last.items[0]?.updated ?? null };
     } catch {
-      counts[c.name] = 0;
+      stats[c.name] = { total: 0, visible: null, updated: null };
     }
   }),
 );
 
-const descriptions: Record<string, string> = {
-  configuracion: 'Logo, contacto, redes, imágenes de portada, formularios médicos y SEO.',
-  categorias: 'Grupos del menú "Servicios".',
-  productos: 'Cursos de buceo y actividades: textos, precios, imágenes y paquetes.',
-  galeria: 'Fotos de la galería.',
-  resenas: 'Opiniones de clientes.',
-  faqs: 'Página de preguntas frecuentes.',
-  textos: 'Títulos y textos de todas las secciones del sitio.',
-};
+// Actividad reciente en el contenido
+const recentSources = ['productos', 'categorias', 'galeria', 'resenas', 'faqs', 'configuracion'];
+const recent = (
+  await Promise.all(
+    recentSources.map(async (name) => {
+      try {
+        const res = await pb.collection(name).getList(1, 5, { sort: '-updated' });
+        return res.items.map((r: any) => ({ name, r }));
+      } catch {
+        return [];
+      }
+    }),
+  )
+)
+  .flat()
+  .sort((a, b) => (a.r.updated < b.r.updated ? 1 : -1))
+  .slice(0, 7)
+  .map(({ name, r }) => {
+    const c: any = getCollection(name);
+    return {
+      icon: c.icon,
+      section: c.label,
+      label: c.singleton ? c.label : r.titulo_es || r.nombre_es || r.nombre || r.pregunta_es || r.alt_es || 'Foto sin descripción',
+      href: c.singleton ? `/admin/${name}/editar` : `/admin/${name}/${r.id}`,
+      updated: r.updated,
+    };
+  });
+
+const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+function ago(iso: string | null) {
+  if (!iso) return 'Sin cambios';
+  const diff = (new Date(iso).getTime() - Date.now()) / 1000;
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60]];
+  for (const [unit, s] of units) if (Math.abs(diff) >= s) return rtf.format(Math.round(diff / s), unit);
+  return 'hace un momento';
+}
+
 const href = (c: any) => (c.custom ? `/admin/${c.name}` : c.singleton ? `/admin/${c.name}/editar` : `/admin/${c.name}`);
+const order = ['productos', 'categorias', 'textos', 'galeria', 'resenas', 'faqs', 'configuracion'];
+const modules = order.map((n) => collections.find((c: any) => c.name === n)).filter(Boolean);
+const user = Astro.locals.user;
+const name = String(user?.name || user?.email?.split('@')[0] || '');
+const p = stats.productos;
 ---
 
 <AdminLayout title="Inicio" active="inicio">
-  <h1>Hola 👋</h1>
-  <p class="sub">¿Qué quieres editar hoy? Los cambios se ven en el sitio al guardar.</p>
-  <div class="adm-grid">
-    {collections.map((c) => (
-      <a class="adm-tile" href={href(c)}>
-        <strong>{c.icon} {c.label}</strong>
-        <span>{descriptions[c.name]}</span>
-        {!c.singleton && <span style="display:block;margin-top:8px">{counts[c.name]} registros</span>}
-      </a>
-    ))}
+  <div class="adm-page-head">
+    <div>
+      <h1>Hola{name && `, ${name}`}</h1>
+      <p>Administra el contenido del sitio. Los cambios se publican en cuanto guardas.</p>
+    </div>
+    <div class="actions">
+      <a class="adm-btn secondary" href="/admin/galeria"><Icon name="upload" size={15} /> Subir fotos</a>
+      <a class="adm-btn primary" href="/admin/productos/nuevo"><Icon name="plus" size={16} /> Nuevo curso o actividad</a>
+    </div>
+  </div>
+
+  <div class="adm-stats">
+    <div class="adm-card adm-stat">
+      <div class="label"><Icon name="waves" /> Cursos y actividades</div>
+      <div class="value">{p.visible ?? p.total}<small>publicados de {p.total}</small></div>
+    </div>
+    <div class="adm-card adm-stat">
+      <div class="label"><Icon name="image" /> Fotos en la galería</div>
+      <div class="value">{stats.galeria.visible ?? stats.galeria.total}<small>visibles</small></div>
+    </div>
+    <div class="adm-card adm-stat">
+      <div class="label"><Icon name="star" /> Reseñas</div>
+      <div class="value">{stats.resenas.visible ?? stats.resenas.total}<small>publicadas</small></div>
+    </div>
+    <div class="adm-card adm-stat">
+      <div class="label"><Icon name="type" /> Textos editables</div>
+      <div class="value">{stats.textos.total}<small>en 2 idiomas</small></div>
+    </div>
+  </div>
+
+  <div class="adm-dash">
+    <div>
+      <div class="adm-section-title"><h2>Secciones</h2></div>
+      <div class="adm-modules">
+        {modules.map((c: any) => (
+          <a class="adm-card adm-module" href={href(c)}>
+            <div class="adm-module-top">
+              <span class="adm-module-icon"><Icon name={c.icon} size={18} /></span>
+              <span class="go"><Icon name="arrowRight" /></span>
+            </div>
+            <div>
+              <h3>{c.label}</h3>
+              <p>{c.description}</p>
+            </div>
+            <div class="adm-module-meta">
+              {!c.singleton && <span>{stats[c.name].total} {stats[c.name].total === 1 ? 'registro' : 'registros'}</span>}
+              <span><Icon name="clock" size={13} /> {ago(stats[c.name].updated)}</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <section class="adm-card" aria-labelledby="recent-t">
+      <div class="adm-card-head">
+        <div>
+          <h2 id="recent-t">Actividad reciente</h2>
+          <p>Últimos registros modificados</p>
+        </div>
+      </div>
+      {recent.length ? (
+        <ul class="adm-activity">
+          {recent.map((r) => (
+            <li>
+              <a href={r.href}>
+                <span class="dot"><Icon name={r.icon} size={15} /></span>
+                <span class="txt">
+                  <strong>{r.label}</strong>
+                  <span>{r.section} · {ago(r.updated)}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="adm-card-body muted">Aún no hay cambios.</div>
+      )}
+    </section>
   </div>
 </AdminLayout>

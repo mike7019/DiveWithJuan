@@ -120,7 +120,9 @@ export async function getContent(lang) {
       location: c.ubicacion || '',
       facebook: c.facebook_url || '',
       instagram: c.instagram_url || '',
-      logo: fileUrl(c, 'logo', '100x100') ?? '/favicon.ico',
+      logo: fileUrl(c, 'logo', '0x200') ?? '/favicon.ico', // alto fijo, sin recortar el ancho
+      logoLight: fileUrl(c, 'logo_claro', '0x200'),
+      showName: !c.ocultar_nombre,
       favicon: fileUrl(c, 'favicon') ?? '/favicon.ico',
       heroVideo: fileUrl(c, 'hero_video'),
       heroImage: fileUrl(c, 'hero_imagen', '1600x0'),

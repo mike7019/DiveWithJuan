@@ -6,11 +6,11 @@ import './Navigation.css';
 /**
  * @param {{
  *   t: Record<string,string>, lang: string, isHome: boolean, homeHref: string, faqsHref: string,
- *   siteName: string, logo: string, langUrls: Record<string,string>,
+ *   siteName: string, logo: string, logoLight?: string|null, showName?: boolean, langUrls: Record<string,string>,
  *   categories: { slug: string, name: string, products: { slug: string, menu: string, href: string }[] }[]
  * }} props
  */
-const Navigation = ({ t, lang, isHome, homeHref, faqsHref, siteName, logo, langUrls, categories }) => {
+const Navigation = ({ t, lang, isHome, homeHref, faqsHref, siteName, logo, logoLight, showName = true, langUrls, categories }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
@@ -79,8 +79,12 @@ const Navigation = ({ t, lang, isHome, homeHref, faqsHref, siteName, logo, langU
 
         <div className="logo">
           <a href={homeHref}>
-            <img src={logo} alt={`${siteName} Logo`} className="logo-image" />
-            <span>{siteName}</span>
+            <img
+              src={logoLight && !isScrolled ? logoLight : logo}
+              alt={showName ? `${siteName} Logo` : siteName}
+              className={`logo-image${showName ? '' : ' logo-image--wide'}`}
+            />
+            {showName && <span>{siteName}</span>}
           </a>
         </div>
 

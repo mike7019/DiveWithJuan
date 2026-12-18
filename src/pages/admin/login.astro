@@ -1,5 +1,6 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
+import Icon from '../../admin/Icon.astro';
 
 // Límite simple de intentos por IP para frenar ataques de fuerza bruta.
 const WINDOW_MS = 15 * 60 * 1000;
@@ -38,17 +39,32 @@ if (Astro.request.method === 'POST') {
 ---
 
 <AdminLayout title="Iniciar sesión">
-  <form method="post" class="adm-card adm-login adm-form">
-    <h1>Panel del sitio</h1>
-    {error && <p class="adm-error" role="alert">{error}</p>}
-    <div class="adm-field">
-      <label for="email">Email</label>
-      <input id="email" type="email" name="email" value={email} required autocomplete="username" />
+  <div class="adm-auth-box">
+    <div class="adm-auth-brand">
+      <span class="adm-brand-mark"><img src="/favicon.ico" alt="" /></span>
+      <div>
+        <h1>Panel de contenido</h1>
+        <p>Social Diving Club</p>
+      </div>
     </div>
-    <div class="adm-field">
-      <label for="password">Contraseña</label>
-      <input id="password" type="password" name="password" required autocomplete="current-password" />
-    </div>
-    <button class="adm-btn" type="submit">Entrar</button>
-  </form>
+    <form method="post" class="adm-card adm-auth-card">
+      {error && <div class="adm-alert error" role="alert" style="margin:0"><Icon name="alert" /> <span>{error}</span></div>}
+      <div class="adm-field">
+        <label class="adm-label" for="email">Email</label>
+        <div class="adm-input-icon">
+          <Icon name="mail" />
+          <input id="email" type="email" name="email" value={email} required autocomplete="username" autofocus={!email} placeholder="tu@correo.com" />
+        </div>
+      </div>
+      <div class="adm-field">
+        <label class="adm-label" for="password">Contraseña</label>
+        <div class="adm-input-icon">
+          <Icon name="lock" />
+          <input id="password" type="password" name="password" required autocomplete="current-password" autofocus={!!email} />
+        </div>
+      </div>
+      <button class="adm-btn primary block" type="submit" style="height:40px">Iniciar sesión</button>
+    </form>
+    <p class="adm-auth-foot">Acceso exclusivo para editores del sitio.</p>
+  </div>
 </AdminLayout>
